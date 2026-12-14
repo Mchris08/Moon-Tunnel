@@ -1,0 +1,69 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moon Tunnel Admin</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#0b1020;color:#e8ecff}
+.wrap{max-width:900px;margin:auto;padding:16px}
+h1{font-size:22px}.card{background:#182046;border-radius:16px;padding:16px;margin:12px 0}
+input,select,textarea{width:100%;box-sizing:border-box;padding:10px;margin:4px 0 10px;border-radius:10px;border:1px solid #2c3766;background:#0f1631;color:#e8ecff}
+label{font-size:13px;color:#8b93b8}button{background:#7c6cff;color:#fff;border:0;padding:10px 16px;border-radius:10px;margin:2px;font-size:14px}
+button.red{background:#ff5c7a}button.gray{background:#2c3766}
+nav button{background:#182046}nav button.on{background:#7c6cff}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px;border-bottom:1px solid #2c3766;text-align:left}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>div{flex:1;min-width:140px}.stat{font-size:26px;font-weight:700}
+.chk{display:flex;align-items:center;gap:8px;margin:6px 0}.chk input{width:auto;margin:0}
+</style></head><body><div class="wrap">
+<h1>Moon Tunnel Admin</h1>
+<div id="login" class="card"><label>Password</label><input id="pw" type="password"><button onclick="login()">Login</button><div id="lerr" style="color:#ff5c7a"></div></div>
+<div id="app" style="display:none">
+<nav><button id="t_dash" onclick="show('dash')">Dashboard</button><button id="t_servers" onclick="show('servers')">Servers</button><button id="t_settings" onclick="show('settings')">Settings</button><button id="t_devices" onclick="show('devices')">Devices</button><button class="gray" onclick="logout()">Logout</button></nav>
+<div id="dash" class="card"></div>
+<div id="servers" style="display:none"></div>
+<div id="settings" style="display:none"></div>
+<div id="devices" style="display:none"></div>
+</div></div>
+<script>
+let T=localStorage.mt||'';const $=id=>document.getElementById(id);
+async function api(m,u,b){const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json',Authorization:'Bearer '+T},body:b?JSON.stringify(b):undefined});
+ if(r.status==401&&u!='/admin/api/login'){logout();throw 0}return r.json()}
+async function login(){const r=await fetch('/admin/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('pw').value})});
+ const j=await r.json();if(j.token){T=j.token;localStorage.mt=T;start()}else $('lerr').textContent='Login failed: '+j.error}
+function logout(){localStorage.mt='';T='';$('app').style.display='none';$('login').style.display='block'}
+function start(){$('login').style.display='none';$('app').style.display='block';show('dash')}
+function show(n){['dash','servers','settings','devices'].forEach(x=>{$(x).style.display=x==n?'block':'none';$('t_'+x).className=x==n?'on':''});({dash,servers,settings,devices})[n]()}
+async function dash(){const s=await api('GET','/admin/api/stats');
+ $('dash').innerHTML=`<div class=row><div><label>Devices</label><div class=stat>${s.devices}</div></div><div><label>Connected now</label><div class=stat>${s.active}</div></div><div><label>Ads watched (24h)</label><div class=stat>${s.rewards_24h}</div></div><div><label>Servers</label><div class=stat>${s.servers}</div></div></div>`}
+const SFL=['name','protocol','host','port','sni','payload','dns','sort'];
+async function servers(){const l=await api('GET','/admin/api/servers');
+ $('servers').innerHTML='<div class=card><button onclick="editS()">+ Add server</button></div>'+l.map(s=>`<div class=card><b>${esc(s.name)}</b> - ${esc(s.protocol)} ${esc(s.host)}:${s.port} ${s.enabled?'':'(disabled)'}<br><button onclick='editS(${s.id})'>Edit</button><button class=red onclick="delS(${s.id})">Delete</button></div>`).join('');window._sv=l}
+function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function editS(id){const s=(window._sv||[]).find(x=>x.id==id)||{protocol:'VLESS',port:443,dns:'1.1.1.1',enabled:true,sort:0};
+ $('servers').innerHTML=`<div class=card><h3>${id?'Edit':'Add'} server</h3><div class=row>`+SFL.map(f=>`<div><label>${f}</label><input id="f_${f}" value="${esc(s[f])}"></div>`).join('')+`</div><label>Extra config (JSON/text for engine)</label><textarea id=f_extra rows=4>${esc(s.extra)}</textarea>
+ <div class=chk><input type=checkbox id=f_require_root ${s.require_root?'checked':''}>Requires rooted device</div>
+ <div class=chk><input type=checkbox id=f_mobile_only ${s.mobile_only?'checked':''}>Mobile data only</div>
+ <div class=chk><input type=checkbox id=f_enabled ${s.enabled!==false?'checked':''}>Enabled</div>
+ <button onclick="saveS(${id||0})">Save</button><button class=gray onclick="servers()">Cancel</button></div>`}
+async function saveS(id){const b={};SFL.forEach(f=>b[f]=$('f_'+f).value);b.extra=$('f_extra').value;
+ ['require_root','mobile_only','enabled'].forEach(f=>b[f]=$('f_'+f).checked);
+ await api(id?'PUT':'POST','/admin/api/servers'+(id?'/'+id:''),b);servers()}
+async function delS(id){if(confirm('Delete server?')){await api('DELETE','/admin/api/servers/'+id);servers()}}
+async function settings(){const s=await api('GET','/admin/api/settings');
+ const I=(id,l,v)=>`<label>${l}</label><input id="${id}" value="${esc(v)}">`;
+ $('settings').innerHTML=`<div class=card><h3>Time and ads</h3><div class=row><div>${I('s_rm','Minutes per ad',s.reward_minutes)}</div><div>${I('s_dl','Max ads per day',s.daily_reward_limit)}</div><div>${I('s_cd','Seconds between ads',s.reward_cooldown_s)}</div></div>
+ ${I('s_ap','Ad provider',s.ads.provider)}${I('s_sk','Ad SDK key',s.ads.sdk_key)}${I('s_ru','Rewarded ad unit ID',s.ads.rewarded_unit)}</div>
+ <div class=card><h3>Social links</h3>${['telegram','whatsapp','youtube','facebook'].map(k=>I('s_'+k,k,s.socials[k])).join('')}</div>
+ <div class=card><h3>App control</h3><label>Announcement</label><textarea id=s_an rows=2>${esc(s.announcement)}</textarea>
+ <div class=chk><input type=checkbox id=s_mt ${s.maintenance?'checked':''}>Maintenance mode (blocks connecting)</div>
+ <div class=row><div>${I('s_mv','Minimum app version code',s.min_version)}</div><div>${I('s_uu','Update URL',s.update_url)}</div></div></div>
+ <button onclick="saveSet()">Save settings</button><span id=ok></span>`}
+async function saveSet(){await api('PUT','/admin/api/settings',{reward_minutes:$('s_rm').value,daily_reward_limit:$('s_dl').value,reward_cooldown_s:$('s_cd').value,
+ ads:{provider:$('s_ap').value,sdk_key:$('s_sk').value,rewarded_unit:$('s_ru').value},
+ socials:{telegram:$('s_telegram').value,whatsapp:$('s_whatsapp').value,youtube:$('s_youtube').value,facebook:$('s_facebook').value},
+ announcement:$('s_an').value,maintenance:$('s_mt').checked,min_version:$('s_mv').value,update_url:$('s_uu').value});$('ok').textContent=' Saved'}
+async function devices(q){const l=await api('GET','/admin/api/devices?q='+encodeURIComponent(q||''));
+ $('devices').innerHTML=`<div class=card><input id=dq placeholder="Search device ID" value="${esc(q||'')}"><button onclick="devices($('dq').value)">Search</button></div><div class=card style="overflow:auto"><table><tr><th>ID</th><th>Time left</th><th>Status</th><th></th></tr>`+
+ l.map(d=>{const left=Math.max(0,d.expires_at-Date.now())+d.balance_ms;return `<tr><td>${esc(d.id.slice(0,12))}</td><td>${Math.round(left/60000)} min</td><td>${d.banned?'BANNED':(d.expires_at>Date.now()?'connected':'idle')}</td>
+ <td><button onclick="ban('${d.id}',${!d.banned})">${d.banned?'Unban':'Ban'}</button><button class=gray onclick="grant('${d.id}')">+Time</button></td></tr>`}).join('')+'</table></div>'}
+async function ban(id,b){await api('POST','/admin/api/devices/'+id+'/ban',{banned:b});devices()}
+async function grant(id){const m=prompt('Minutes to add?','30');if(m){await api('POST','/admin/api/devices/'+id+'/grant',{minutes:m});devices()}}
+if(T)start();
+</script></body></html>
