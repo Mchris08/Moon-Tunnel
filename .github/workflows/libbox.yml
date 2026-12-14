@@ -1,0 +1,50 @@
+name: Build libbox (sing-box engine)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: sing-box tag
+        default: v1.14.2
+jobs:
+  libbox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: SagerNet/sing-box
+          ref: ${{ inputs.tag }}
+          path: sing-box
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: sing-box/go.mod
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build libbox
+        working-directory: sing-box
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}"
+          make lib_android || go run ./cmd/internal/build_libbox -target android
+          ls -la
+      - name: Print API
+        working-directory: sing-box
+        run: |
+          AAR=$(ls *.aar | head -1)
+          mkdir -p x && cd x && unzip -q -o ../$AAR classes.jar
+          {
+            echo "== classes =="
+            unzip -l classes.jar | grep -o 'io/nekohasekai/libbox/[A-Za-z0-9_$]*\.class' | sed 's/\.class//' | sort
+            for c in PlatformInterface TunOptions BoxService SetupOptions CommandServer CommandServerHandler InterfaceUpdateListener LocalDNSTransport; do
+              echo "== $c =="
+              javap -public -cp classes.jar io.nekohasekai.libbox.$c || true
+            done
+            echo "== Libbox =="
+            javap -public -cp classes.jar io.nekohasekai.libbox.Libbox | grep -Ei "newservice|setup|version|newcommand|checkconfig" || true
+          } | tee ../api.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libbox
+          path: |
+            sing-box/*.aar
+            sing-box/api.txt

@@ -5,4 +5,5 @@ data class Config(
   val requireRoot: Boolean = false, val mobileDataOnly: Boolean = false,
   val extra: String = "", val blockRoot: Boolean = false,
   val blockSniffers: Boolean = true, val blockVpn: Boolean = true,
-  val expires: Long = 0L, val hideDetails: Boolean = false, val imported: Boolean = false)
+  val expires: Long = 0L, val hideDetails: Boolean = false, val imported: Boolean = false,
+  val locked: Boolean = false, val hwid: String = "")

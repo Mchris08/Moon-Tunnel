@@ -25,7 +25,7 @@ object Remote {
       val o = arr.getJSONObject(it)
       Config(o.optString("name"), o.optString("protocol"), o.optString("host"), o.optInt("port", 443),
         o.optString("sni"), o.optString("payload"), o.optString("dns", "1.1.1.1"),
-        o.optBoolean("require_root"), o.optBoolean("mobile_only"))
+        o.optBoolean("require_root"), o.optBoolean("mobile_only"), o.optString("extra"))
     }
     servers.clear(); servers.addAll(list)
     socials.clear()

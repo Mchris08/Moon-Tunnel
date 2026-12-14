@@ -13,8 +13,9 @@ object Guard {
     "eu.faircode.netguard" to "NetGuard",
     "com.evbadroid.wicap" to "WiCap")
 
-  fun check(ctx: Context, cfg: Config): List<String> {
+  fun check(ctx: Context, cfg: Config, deviceId: String): List<String> {
     val errors = mutableListOf<String>()
+    if (cfg.hwid.isNotBlank() && !cfg.hwid.trim().equals(deviceId.take(12), true)) errors += "This config is locked to another device."
     if (cfg.expires > 0 && System.currentTimeMillis() > cfg.expires) errors += "This config has expired."
     if (cfg.blockSniffers) blocked.forEach { (pkg, name) ->
       try { ctx.packageManager.getPackageInfo(pkg, 0)

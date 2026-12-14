@@ -69,17 +69,16 @@ class MainActivity : ComponentActivity() {
     var busy by remember { mutableStateOf(false) }
     var wasConnected by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var showImport by remember { mutableStateOf(false) }
-    var importText by remember { mutableStateOf("") }
-    var importPw by remember { mutableStateOf("") }
-    var importMsg by remember { mutableStateOf("") }
+    var showChooser by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<ConfigCrypto.Parsed?>(null) }
+    var pw by remember { mutableStateOf("") }
+    var pwMsg by remember { mutableStateOf("") }
+    var editIdx by remember { mutableIntStateOf(-2) }
+    var showExport by remember { mutableStateOf(false) }
+    var saveText by remember { mutableStateOf("") }
     val connected = VpnState.connected.value
     val all = Remote.servers.toList() + imported
     val server = all.getOrNull(sel) ?: all.firstOrNull() ?: Config("Loading...", "", "", 443)
-
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-      if (uri != null) importText = try { contentResolver.openInputStream(uri)?.bufferedReader()?.readText() ?: "" } catch (e: Exception) { "" }
-    }
 
     fun body() = JSONObject().put("device_id", did)
     fun apply(j: JSONObject) {
@@ -118,7 +117,7 @@ class MainActivity : ComponentActivity() {
       val cfg = server
       scope.launch {
         busy = true
-        errors = Guard.check(this@MainActivity, cfg)
+        errors = Guard.check(this@MainActivity, cfg, did)
         if (errors.isEmpty()) {
           val j = Api.post("/api/connect", body())
           if (j.optInt("http") == 200) {
@@ -155,29 +154,51 @@ class MainActivity : ComponentActivity() {
       }
     }
 
-    fun doImport() {
-      val p = ConfigCrypto.parse(importText)
-      if (p == null) { importMsg = "This is not a valid Moon Tunnel config."; return }
-      if (p.needsPassword && importPw.isEmpty()) { importMsg = "This config needs a password."; return }
-      val j = ConfigCrypto.decrypt(p, if (p.needsPassword) importPw else null)
-      if (j == null) { importMsg = if (p.needsPassword) "Wrong password." else "The config is damaged."; return }
+    fun finishImport(p: ConfigCrypto.Parsed, password: String?) {
+      val j = ConfigCrypto.decrypt(p, password)
+      if (j == null) {
+        if (password != null) pwMsg = "Wrong password."
+        else Toast.makeText(this, "The config is damaged.", Toast.LENGTH_SHORT).show()
+        return
+      }
       val exp = j.optLong("expires", 0L)
-      if (exp > 0 && System.currentTimeMillis() > exp) { importMsg = "This config has expired."; return }
+      if (exp > 0 && System.currentTimeMillis() > exp) { pending = null; Toast.makeText(this, "This config has expired.", Toast.LENGTH_LONG).show(); return }
+      val h = j.optString("hwid")
+      if (h.isNotBlank() && !h.trim().equals(did.take(12), true)) { pending = null; Toast.makeText(this, "This config is locked to another device.", Toast.LENGTH_LONG).show(); return }
       ConfigStore.add(prefs, j)
       imported = ConfigStore.load(prefs)
-      showImport = false; importText = ""; importPw = ""; importMsg = ""
+      pending = null; pw = ""; pwMsg = ""
       Toast.makeText(this, "Config imported", Toast.LENGTH_SHORT).show()
     }
 
-    if (showImport) ImportDialog(importText, { importText = it }, importPw, { importPw = it }, importMsg,
-      { picker.launch(arrayOf("*/*")) }, { doImport() }, { showImport = false; importMsg = "" })
+    fun startImport(text: String) {
+      val p = ConfigCrypto.parse(text)
+      if (p == null) { Toast.makeText(this, "No valid Moon Tunnel config found.", Toast.LENGTH_LONG).show(); return }
+      if (p.needsPassword) { pending = p; pw = ""; pwMsg = "" } else finishImport(p, null)
+    }
 
-    var showExport by remember { mutableStateOf(false) }
-    var saveText by remember { mutableStateOf("") }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+      if (uri != null) {
+        val t = try { contentResolver.openInputStream(uri)?.bufferedReader()?.readText() ?: "" } catch (e: Exception) { "" }
+        startImport(t)
+      }
+    }
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
       if (uri != null) try { contentResolver.openOutputStream(uri)?.use { it.write(saveText.toByteArray()) } } catch (e: Exception) {}
     }
-    if (showExport) ExportDialog({ showExport = false }) { text, nm -> saveText = text; saver.launch(nm + ".mtc") }
+
+    if (showChooser) ImportChooser({
+      showChooser = false
+      val cm = getSystemService(android.content.ClipboardManager::class.java)
+      val t = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString() ?: ""
+      startImport(t)
+    }, { showChooser = false; picker.launch(arrayOf("*/*")) }, { showChooser = false })
+    if (pending != null) PasswordDialog(pw, { pw = it }, pwMsg, { pending?.let { p -> if (pw.isEmpty()) pwMsg = "Enter the password." else finishImport(p, pw) } }, { pending = null })
+    if (editIdx != -2) ConfigEditor(if (editIdx >= 0) imported.getOrNull(editIdx) else null, { j ->
+      if (editIdx >= 0) ConfigStore.replace(prefs, editIdx, j) else ConfigStore.add(prefs, j)
+      imported = ConfigStore.load(prefs); editIdx = -2
+    }, { editIdx = -2 })
+    if (showExport) ExportDialog(server, { showExport = false }) { text, nm -> saveText = text; saver.launch(nm + ".mtc") }
 
     Scaffold(containerColor = Color.Transparent, bottomBar = {
       NavigationBar(containerColor = C.card) {
@@ -193,12 +214,18 @@ class MainActivity : ComponentActivity() {
         when (tab) {
           0 -> HomeScreen(connected, busy, remaining, server, errors, { toggle() }, { addTime() }, { tab = 1 })
           1 -> ServersScreen(all, sel, { sel = it; prefs.edit().putInt("server", it).apply(); tab = 0 },
+            { i -> editIdx = i - Remote.servers.size },
             { i ->
               ConfigStore.remove(prefs, i - Remote.servers.size)
               imported = ConfigStore.load(prefs)
               sel = 0
-            }, { showImport = true }, { showExport = true })
-          else -> SettingsScreen(ThemeState.mode) { ThemeState.mode = it; prefs.edit().putInt("theme", it).apply() }
+            }, { showChooser = true }, { editIdx = -1 },
+            {
+              if (!server.imported) Toast.makeText(this@MainActivity, "Server list configs cannot be exported.", Toast.LENGTH_SHORT).show()
+              else if (server.locked) Toast.makeText(this@MainActivity, "This config is locked and cannot be exported.", Toast.LENGTH_SHORT).show()
+              else showExport = true
+            })
+          else -> SettingsScreen(ThemeState.mode, { ThemeState.mode = it; prefs.edit().putInt("theme", it).apply() }, did)
         }
       }
     }

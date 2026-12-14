@@ -136,18 +136,20 @@ fun SocialRow() {
 }
 
 @Composable
-fun ServersScreen(list: List<Config>, selected: Int, onSelect: (Int) -> Unit, onDelete: (Int) -> Unit, onImport: () -> Unit, onExport: () -> Unit) {
+fun ServersScreen(list: List<Config>, selected: Int, onSelect: (Int) -> Unit, onEdit: (Int) -> Unit,
+                  onDelete: (Int) -> Unit, onImport: () -> Unit, onNew: () -> Unit, onExport: () -> Unit) {
   Column(Modifier.fillMaxSize().statusBarsPadding().padding(20.dp)) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-      Text("Servers", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-      Row {
-        FilledTonalButton(onImport, shape = RoundedCornerShape(14.dp)) {
-          Icon(Icons.Filled.Add, null); Spacer(Modifier.width(6.dp)); Text("Import")
-        }
-        Spacer(Modifier.width(8.dp))
-        OutlinedButton(onExport, shape = RoundedCornerShape(14.dp)) {
-          Icon(Icons.Filled.Share, null); Spacer(Modifier.width(6.dp)); Text("Export")
-        }
+    Text("Servers", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+    Spacer(Modifier.height(12.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      FilledTonalButton(onImport, Modifier.weight(1f), shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
+        Icon(Icons.Filled.Download, null); Spacer(Modifier.width(4.dp)); Text("Import")
+      }
+      OutlinedButton(onNew, Modifier.weight(1f), shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
+        Icon(Icons.Filled.Add, null); Spacer(Modifier.width(4.dp)); Text("New")
+      }
+      OutlinedButton(onExport, Modifier.weight(1f), shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
+        Icon(Icons.Filled.Share, null); Spacer(Modifier.width(4.dp)); Text("Export")
       }
     }
     Spacer(Modifier.height(12.dp))
@@ -163,13 +165,16 @@ fun ServersScreen(list: List<Config>, selected: Int, onSelect: (Int) -> Unit, on
           Column(Modifier.weight(1f)) {
             Text(s.name, fontWeight = FontWeight.SemiBold)
             val tags = listOfNotNull(
+              if (s.locked) "Locked" else null,
               if (s.requireRoot) "Root only" else null,
               if (s.blockRoot) "No root" else null,
               if (s.mobileDataOnly) "Mobile data" else null,
+              if (s.hwid.isNotBlank()) "Device lock" else null,
               if (s.expires > 0) "Expires " + java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.US).format(java.util.Date(s.expires)) else null)
             val base = if (s.hideDetails) s.protocol else s.protocol + " : " + s.port
             Text(base + (if (tags.isEmpty()) "" else "  |  " + tags.joinToString(", ")), color = C.sub, fontSize = 13.sp)
           }
+          if (s.imported && !s.locked) IconButton({ onEdit(i) }) { Icon(Icons.Filled.Edit, null, tint = C.sub) }
           if (s.imported) IconButton({ onDelete(i) }) { Icon(Icons.Filled.Delete, null, tint = C.red) }
           if (sel) Icon(Icons.Filled.CheckCircle, null, tint = C.teal)
         }
@@ -179,21 +184,29 @@ fun ServersScreen(list: List<Config>, selected: Int, onSelect: (Int) -> Unit, on
 }
 
 @Composable
-fun ImportDialog(text: String, onText: (String) -> Unit, pw: String, onPw: (String) -> Unit, msg: String,
-                 onPick: () -> Unit, onImport: () -> Unit, onClose: () -> Unit) {
+fun ImportChooser(onClipboard: () -> Unit, onFile: () -> Unit, onClose: () -> Unit) {
   AlertDialog(onDismissRequest = onClose, title = { Text("Import config") },
     text = { Column {
-      OutlinedTextField(text, onText, label = { Text("Paste config text") }, maxLines = 4, modifier = Modifier.fillMaxWidth())
-      TextButton(onPick) { Text("Choose file...") }
-      OutlinedTextField(pw, onPw, label = { Text("Password (if required)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+      Button(onClipboard, Modifier.fillMaxWidth()) { Text("From clipboard") }
+      Spacer(Modifier.height(8.dp))
+      Button(onFile, Modifier.fillMaxWidth()) { Text("From file (storage)") }
+    } },
+    confirmButton = {}, dismissButton = { TextButton(onClose) { Text("Cancel") } })
+}
+
+@Composable
+fun PasswordDialog(pw: String, onPw: (String) -> Unit, msg: String, onOk: () -> Unit, onClose: () -> Unit) {
+  AlertDialog(onDismissRequest = onClose, title = { Text("Config password") },
+    text = { Column {
+      OutlinedTextField(pw, onPw, label = { Text("Password") }, singleLine = true, modifier = Modifier.fillMaxWidth())
       if (msg.isNotEmpty()) Text(msg, color = C.red, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
     } },
-    confirmButton = { Button(onImport) { Text("Import") } },
+    confirmButton = { Button(onOk) { Text("Import") } },
     dismissButton = { TextButton(onClose) { Text("Cancel") } })
 }
 
 @Composable
-fun SettingsScreen(themeMode: Int, onTheme: (Int) -> Unit) {
+fun SettingsScreen(themeMode: Int, onTheme: (Int) -> Unit, deviceId: String) {
   LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(20.dp),
     verticalArrangement = Arrangement.spacedBy(16.dp)) {
     item { Text("Settings", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
@@ -209,10 +222,15 @@ fun SettingsScreen(themeMode: Int, onTheme: (Int) -> Unit) {
       }
     }
     item { Card2 {
+      Text("Your device ID", fontWeight = FontWeight.SemiBold)
+      Text(deviceId.take(12), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.accent)
+      Text("Give this ID to a config maker if they lock a config to your device.", color = C.sub, fontSize = 13.sp)
+    } }
+    item { Card2 {
       Text("Config locks", fontWeight = FontWeight.SemiBold)
-      Text("Mobile data only, root rules, packet-capture protection, expiry and passwords are set by whoever exports the config. They cannot be changed here.", color = C.sub, fontSize = 13.sp)
+      Text("Mobile data only, root rules, packet-capture protection, expiry, device lock and passwords are set when a config is exported. They cannot be changed here.", color = C.sub, fontSize = 13.sp)
     } }
     item { SocialRow() }
-    item { Text("Moon Tunnel v1.2", color = C.sub, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+    item { Text("Moon Tunnel v1.3", color = C.sub, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
   }
 }

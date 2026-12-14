@@ -37,51 +37,38 @@ private fun Sw(title: String, v: Boolean, on: (Boolean) -> Unit) {
 }
 
 @Composable
-fun ExportDialog(onClose: () -> Unit, onSave: (String, String) -> Unit) {
-  val ctx = LocalContext.current
-  var name by remember { mutableStateOf("") }
-  var protocol by remember { mutableStateOf("") }
-  var host by remember { mutableStateOf("") }
-  var port by remember { mutableStateOf("443") }
-  var sni by remember { mutableStateOf("") }
-  var payload by remember { mutableStateOf("") }
-  var dns by remember { mutableStateOf("1.1.1.1") }
-  var extra by remember { mutableStateOf("") }
-  var pw by remember { mutableStateOf("") }
-  var days by remember { mutableStateOf("0") }
-  var mobile by remember { mutableStateOf(false) }
-  var sniffers by remember { mutableStateOf(true) }
-  var vpn by remember { mutableStateOf(false) }
-  var hide by remember { mutableStateOf(true) }
-  var root by remember { mutableIntStateOf(0) }
-  var result by remember { mutableStateOf("") }
+fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> Unit) {
+  var name by remember { mutableStateOf(initial?.name ?: "") }
+  var protocol by remember { mutableStateOf(initial?.protocol ?: "") }
+  var host by remember { mutableStateOf(initial?.host ?: "") }
+  var port by remember { mutableStateOf((initial?.port ?: 443).toString()) }
+  var sni by remember { mutableStateOf(initial?.sni ?: "") }
+  var payload by remember { mutableStateOf(initial?.payload ?: "") }
+  var dns by remember { mutableStateOf(initial?.dns ?: "1.1.1.1") }
+  var extra by remember { mutableStateOf(initial?.extra ?: "") }
   var err by remember { mutableStateOf("") }
 
-  fun generate() {
-    err = ""
+  fun save() {
     if (name.isBlank() || protocol.isBlank() || host.isBlank()) { err = "Name, protocol and host are required."; return }
     if (extra.isNotBlank()) {
       try { JSONObject(extra) } catch (e: Exception) { err = "Protocol settings must be valid JSON."; return }
     }
-    val d = days.toLongOrNull() ?: 0L
-    val o = JSONObject().put("name", name.trim()).put("protocol", protocol.trim()).put("host", host.trim())
+    onSave(JSONObject().put("name", name.trim()).put("protocol", protocol.trim()).put("host", host.trim())
       .put("port", port.toIntOrNull() ?: 443).put("sni", sni.trim()).put("payload", payload)
       .put("dns", dns.ifBlank { "1.1.1.1" }).put("extra", extra.trim())
-      .put("mobileOnly", mobile).put("rootPolicy", listOf("any", "require", "block")[root])
-      .put("blockSniffers", sniffers).put("blockVpn", vpn).put("hideDetails", hide)
-      .put("expires", if (d > 0) System.currentTimeMillis() + d * 86400000L else 0L)
-    result = ConfigCrypto.encrypt(o, pw.trim().ifEmpty { null })
+      .put("locked", false).put("mobileOnly", false).put("rootPolicy", "any")
+      .put("blockSniffers", true).put("blockVpn", false).put("hideDetails", false).put("expires", 0L))
   }
 
   Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
     Surface(Modifier.fillMaxSize(), color = C.bg1) {
       Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-          Text("Export config", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+          Text(if (initial == null) "New config" else "Edit config", fontSize = 24.sp,
+            fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
           IconButton(onClose) { Icon(Icons.Filled.Close, null) }
         }
         Spacer(Modifier.height(8.dp))
-        Text("Server", fontWeight = FontWeight.SemiBold, color = C.sub)
         Fld("Config name", name, { name = it })
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
           listOf("VLESS", "VMess", "Trojan", "Shadowsocks", "Hysteria2", "TUIC", "WireGuard", "SSH", "ShadowTLS").forEach {
@@ -95,12 +82,54 @@ fun ExportDialog(onClose: () -> Unit, onSave: (String, String) -> Unit) {
         Fld("Payload (optional)", payload, { payload = it })
         Fld("DNS", dns, { dns = it })
         Fld("Protocol settings (JSON: uuid, password, tls...)", extra, { extra = it }, 5)
-        Spacer(Modifier.height(8.dp))
-        Text("Locks", fontWeight = FontWeight.SemiBold, color = C.sub)
+        if (err.isNotEmpty()) Text(err, color = C.red, modifier = Modifier.padding(bottom = 8.dp))
+        Button({ save() }, Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) { Text("Save") }
+        Spacer(Modifier.height(40.dp))
+      }
+    }
+  }
+}
+
+@Composable
+fun ExportDialog(cfg: Config, onClose: () -> Unit, onSave: (String, String) -> Unit) {
+  val ctx = LocalContext.current
+  var fname by remember { mutableStateOf(cfg.name) }
+  var lock by remember { mutableStateOf(true) }
+  var mobile by remember { mutableStateOf(false) }
+  var sniffers by remember { mutableStateOf(true) }
+  var vpn by remember { mutableStateOf(false) }
+  var hide by remember { mutableStateOf(true) }
+  var root by remember { mutableIntStateOf(0) }
+  var hwid by remember { mutableStateOf("") }
+  var days by remember { mutableStateOf("0") }
+  var pw by remember { mutableStateOf("") }
+  var result by remember { mutableStateOf("") }
+
+  fun generate() {
+    val d = days.toLongOrNull() ?: 0L
+    val locked = lock || mobile || vpn || root != 0 || hwid.isNotBlank() || d > 0 || hide
+    val o = ConfigStore.toJson(cfg).put("name", fname.ifBlank { cfg.name })
+      .put("locked", locked).put("mobileOnly", mobile).put("rootPolicy", listOf("any", "require", "block")[root])
+      .put("blockSniffers", sniffers).put("blockVpn", vpn).put("hideDetails", hide)
+      .put("hwid", hwid.trim()).put("expires", if (d > 0) System.currentTimeMillis() + d * 86400000L else 0L)
+    result = ConfigCrypto.encrypt(o, pw.trim().ifEmpty { null })
+  }
+
+  Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Surface(Modifier.fillMaxSize(), color = C.bg1) {
+      Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text("Export config", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+          IconButton(onClose) { Icon(Icons.Filled.Close, null) }
+        }
+        Text("Exports the settings you are using now: " + cfg.protocol + " / " + cfg.name, color = C.sub, fontSize = 13.sp)
+        Spacer(Modifier.height(12.dp))
+        Fld("File name", fname, { fname = it })
+        Sw("Lock config (no editing or re-export)", lock) { lock = it }
+        Sw("Hide server details", hide) { hide = it }
         Sw("Mobile data only", mobile) { mobile = it }
         Sw("Block packet-capture apps", sniffers) { sniffers = it }
         Sw("Block when another VPN is active", vpn) { vpn = it }
-        Sw("Hide server details", hide) { hide = it }
         Text("Rooted devices", Modifier.padding(top = 8.dp))
         Row(Modifier.horizontalScroll(rememberScrollState())) {
           listOf("Any device", "Root only", "No root").forEachIndexed { i, l ->
@@ -108,13 +137,14 @@ fun ExportDialog(onClose: () -> Unit, onSave: (String, String) -> Unit) {
           }
         }
         Spacer(Modifier.height(8.dp))
+        Fld("Lock to device ID (optional)", hwid, { hwid = it })
         Fld("Expires in days (0 = never)", days, { days = it })
         Fld("Config password (optional)", pw, { pw = it })
-        if (err.isNotEmpty()) Text(err, color = C.red, modifier = Modifier.padding(bottom = 8.dp))
-        Button({ generate() }, Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) { Text("Generate config") }
+        Text("Any restriction above also locks the config.", color = C.sub, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+        Button({ generate() }, Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) { Text("Export") }
         if (result.isNotEmpty()) {
           Spacer(Modifier.height(16.dp))
-          OutlinedTextField(result, {}, readOnly = true, maxLines = 5, label = { Text("Config") }, modifier = Modifier.fillMaxWidth())
+          OutlinedTextField(result, {}, readOnly = true, maxLines = 4, label = { Text("Config") }, modifier = Modifier.fillMaxWidth())
           Row(Modifier.padding(top = 8.dp)) {
             OutlinedButton({
               ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("config", result))
@@ -126,7 +156,7 @@ fun ExportDialog(onClose: () -> Unit, onSave: (String, String) -> Unit) {
                 .putExtra(Intent.EXTRA_TEXT, result), "Share config"))
             }) { Text("Share") }
             Spacer(Modifier.width(8.dp))
-            OutlinedButton({ onSave(result, name.trim().replace(Regex("\\W+"), "_")) }) { Text("Save file") }
+            OutlinedButton({ onSave(result, fname.trim().replace(Regex("\\W+"), "_")) }) { Text("Save file") }
           }
         }
         Spacer(Modifier.height(40.dp))
