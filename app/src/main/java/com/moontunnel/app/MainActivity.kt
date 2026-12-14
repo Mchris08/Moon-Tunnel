@@ -27,9 +27,9 @@ import org.json.JSONObject
 import java.util.UUID
 
 class MainActivity : ComponentActivity() {
-  private var pending: Intent? = null
+  private var pendingVpn: Intent? = null
   private val vpnPerm = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-    if (it.resultCode == Activity.RESULT_OK) pending?.let { i -> startForegroundService(i) } }
+    if (it.resultCode == Activity.RESULT_OK) pendingVpn?.let { i -> startForegroundService(i) } }
 
   override fun onCreate(b: Bundle?) {
     super.onCreate(b)
@@ -127,7 +127,7 @@ class MainActivity : ComponentActivity() {
               .putExtra("expiry", exp).putExtra("name", cfg.name).putExtra("protocol", cfg.protocol)
               .putExtra("host", cfg.host).putExtra("port", cfg.port)
               .putExtra("sni", cfg.sni).putExtra("payload", cfg.payload)
-            pending = i
+            pendingVpn = i
             val p = VpnService.prepare(this@MainActivity)
             if (p != null) vpnPerm.launch(p) else startForegroundService(i)
           } else errors = listOf(msg(j))
