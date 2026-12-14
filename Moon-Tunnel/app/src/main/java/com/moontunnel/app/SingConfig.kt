@@ -1,0 +1,37 @@
+package com.moontunnel.app
+import org.json.JSONArray
+import org.json.JSONObject
+
+object SingConfig {
+  private val types = mapOf(
+    "ss" to "shadowsocks", "shadowsocks" to "shadowsocks", "vless" to "vless", "vmess" to "vmess",
+    "trojan" to "trojan", "hysteria2" to "hysteria2", "hy2" to "hysteria2", "hysteria" to "hysteria",
+    "tuic" to "tuic", "wireguard" to "wireguard", "wg" to "wireguard", "ssh" to "ssh",
+    "shadowtls" to "shadowtls", "anytls" to "anytls", "socks" to "socks", "http" to "http")
+
+  fun outbound(c: Config): JSONObject {
+    val ob = if (c.extra.isNotBlank()) JSONObject(c.extra) else JSONObject()
+    val type = ob.optString("type").ifEmpty { types[c.protocol.lowercase()] ?: c.protocol.lowercase() }
+    ob.put("type", type).put("tag", "proxy")
+    if (!ob.has("server") && c.host.isNotBlank()) ob.put("server", c.host)
+    if (!ob.has("server_port") && c.port > 0) ob.put("server_port", c.port)
+    val tls = ob.optJSONObject("tls")
+    if (tls != null && c.sni.isNotBlank() && !tls.has("server_name")) tls.put("server_name", c.sni)
+    return ob
+  }
+
+  fun build(c: Config): String {
+    val root = JSONObject()
+    root.put("log", JSONObject().put("level", "warn"))
+    root.put("dns", JSONObject().put("servers", JSONArray()
+      .put(JSONObject().put("tag", "remote").put("address", "https://" + c.dns + "/dns-query").put("detour", "proxy"))
+      .put(JSONObject().put("tag", "local").put("address", "local").put("detour", "direct")))
+      .put("rules", JSONArray().put(JSONObject().put("outbound", "any").put("server", "local"))))
+    root.put("inbounds", JSONArray().put(JSONObject().put("type", "tun").put("tag", "tun-in")
+      .put("address", JSONArray().put("172.19.0.1/30")).put("auto_route", true).put("stack", "gvisor")))
+    root.put("outbounds", JSONArray().put(outbound(c))
+      .put(JSONObject().put("type", "direct").put("tag", "direct")))
+    root.put("route", JSONObject().put("auto_detect_interface", true).put("final", "proxy"))
+    return root.toString()
+  }
+}
