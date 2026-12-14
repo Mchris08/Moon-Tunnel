@@ -35,7 +35,7 @@ class TunnelService : VpnService() {
     getSystemService(NotificationManager::class.java)
       .createNotificationChannel(NotificationChannel(ch, "Moon Tunnel", NotificationManager.IMPORTANCE_LOW))
     return Notification.Builder(this, ch).setContentTitle("Moon Tunnel connected")
-      .setSmallIcon(android.R.drawable.stat_sys_vpn_ic).build()
+      .setSmallIcon(android.R.drawable.ic_lock_lock).build()
   }
   override fun onRevoke() = shutdown()
 }
