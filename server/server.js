@@ -179,3 +179,4 @@ app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'adm
 
 init().then(() => app.listen(process.env.PORT || 3000, () => console.log('Moon Tunnel server running')))
   .catch(e => { console.error('DB init failed', e.message); process.exit(1); });
+app.get('/admin/export', (req, res) => res.sendFile(path.join(__dirname, 'public', 'export.html')));

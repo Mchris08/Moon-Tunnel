@@ -136,13 +136,18 @@ fun SocialRow() {
 }
 
 @Composable
-fun ServersScreen(selected: Int, onSelect: (Int) -> Unit) {
+fun ServersScreen(list: List<Config>, selected: Int, onSelect: (Int) -> Unit, onDelete: (Int) -> Unit, onImport: () -> Unit) {
   Column(Modifier.fillMaxSize().statusBarsPadding().padding(20.dp)) {
-    Text("Servers", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      Text("Servers", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+      FilledTonalButton(onImport, shape = RoundedCornerShape(14.dp)) {
+        Icon(Icons.Filled.Add, null); Spacer(Modifier.width(6.dp)); Text("Import config")
+      }
+    }
     Spacer(Modifier.height(12.dp))
-    if (Remote.servers.isEmpty()) Text("Loading servers...", color = C.sub)
+    if (list.isEmpty()) Text("Loading servers...", color = C.sub)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-      itemsIndexed(Remote.servers) { i, s ->
+      itemsIndexed(list) { i, s ->
         val sel = i == selected
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
           .background(if (sel) C.accent.copy(alpha = 0.25f) else C.card).clickable { onSelect(i) }.padding(16.dp),
@@ -151,10 +156,15 @@ fun ServersScreen(selected: Int, onSelect: (Int) -> Unit) {
           Spacer(Modifier.width(12.dp))
           Column(Modifier.weight(1f)) {
             Text(s.name, fontWeight = FontWeight.SemiBold)
-            val tags = listOfNotNull(if (s.requireRoot) "Root" else null, if (s.mobileDataOnly) "Mobile data" else null)
-            Text(s.protocol + " : " + s.port + (if (tags.isEmpty()) "" else "  |  " + tags.joinToString(", ")),
-              color = C.sub, fontSize = 13.sp)
+            val tags = listOfNotNull(
+              if (s.requireRoot) "Root only" else null,
+              if (s.blockRoot) "No root" else null,
+              if (s.mobileDataOnly) "Mobile data" else null,
+              if (s.expires > 0) "Expires " + java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.US).format(java.util.Date(s.expires)) else null)
+            val base = if (s.hideDetails) s.protocol else s.protocol + " : " + s.port
+            Text(base + (if (tags.isEmpty()) "" else "  |  " + tags.joinToString(", ")), color = C.sub, fontSize = 13.sp)
           }
+          if (s.imported) IconButton({ onDelete(i) }) { Icon(Icons.Filled.Delete, null, tint = C.red) }
           if (sel) Icon(Icons.Filled.CheckCircle, null, tint = C.teal)
         }
       }
@@ -163,30 +173,40 @@ fun ServersScreen(selected: Int, onSelect: (Int) -> Unit) {
 }
 
 @Composable
-private fun ToggleRow(title: String, sub: String, value: Boolean, onChange: (Boolean) -> Unit) {
-  Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-    Column(Modifier.weight(1f)) { Text(title, fontWeight = FontWeight.SemiBold); Text(sub, color = C.sub, fontSize = 13.sp) }
-    Switch(value, onChange, colors = SwitchDefaults.colors(checkedTrackColor = C.accent))
-  }
+fun ImportDialog(text: String, onText: (String) -> Unit, pw: String, onPw: (String) -> Unit, msg: String,
+                 onPick: () -> Unit, onImport: () -> Unit, onClose: () -> Unit) {
+  AlertDialog(onDismissRequest = onClose, title = { Text("Import config") },
+    text = { Column {
+      OutlinedTextField(text, onText, label = { Text("Paste config text") }, maxLines = 4, modifier = Modifier.fillMaxWidth())
+      TextButton(onPick) { Text("Choose file...") }
+      OutlinedTextField(pw, onPw, label = { Text("Password (if required)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+      if (msg.isNotEmpty()) Text(msg, color = C.red, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+    } },
+    confirmButton = { Button(onImport) { Text("Import") } },
+    dismissButton = { TextButton(onClose) { Text("Cancel") } })
 }
 
 @Composable
-fun SettingsScreen(mobileOnly: Boolean, rootMode: Boolean, onMobile: (Boolean) -> Unit, onRoot: (Boolean) -> Unit) {
+fun SettingsScreen(themeMode: Int, onTheme: (Int) -> Unit) {
   LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(20.dp),
     verticalArrangement = Arrangement.spacedBy(16.dp)) {
     item { Text("Settings", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
     item {
       Card2 {
-        ToggleRow("Mobile data only", "Refuse to connect on Wi-Fi", mobileOnly, onMobile)
-        HorizontalDivider(color = C.sub.copy(alpha = 0.2f))
-        ToggleRow("Rooted device mode", "Allow servers that need root access", rootMode, onRoot)
+        Text("Theme", fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Row {
+          listOf("System", "Light", "Dark").forEachIndexed { i, label ->
+            FilterChip(themeMode == i, { onTheme(i) }, { Text(label) }, modifier = Modifier.padding(end = 8.dp))
+          }
+        }
       }
     }
     item { Card2 {
-      Text("Security", fontWeight = FontWeight.SemiBold)
-      Text("Moon Tunnel will not start while packet-capture apps or another VPN are active.", color = C.sub, fontSize = 13.sp)
+      Text("Config locks", fontWeight = FontWeight.SemiBold)
+      Text("Mobile data only, root rules, packet-capture protection, expiry and passwords are set by whoever exports the config. They cannot be changed here.", color = C.sub, fontSize = 13.sp)
     } }
     item { SocialRow() }
-    item { Text("Moon Tunnel v1.1", color = C.sub, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+    item { Text("Moon Tunnel v1.2", color = C.sub, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
   }
 }

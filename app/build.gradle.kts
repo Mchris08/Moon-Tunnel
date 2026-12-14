@@ -4,7 +4,7 @@ android {
   compileSdk = 34
   defaultConfig {
     applicationId = "com.moontunnel.app"
-    minSdk = 24; targetSdk = 34
+    minSdk = 26; targetSdk = 34
     versionCode = 2; versionName = "1.1"
     buildConfigField("String", "API_BASE", "\"https://YOUR-DOMAIN.com/api\"")
   }

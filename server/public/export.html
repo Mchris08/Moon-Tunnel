@@ -1,0 +1,52 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moon Tunnel - Export config</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#0b1020;color:#e8ecff}
+.wrap{max-width:760px;margin:auto;padding:16px}.card{background:#182046;border-radius:16px;padding:16px;margin:12px 0}
+input,select,textarea{width:100%;box-sizing:border-box;padding:10px;margin:4px 0 10px;border-radius:10px;border:1px solid #2c3766;background:#0f1631;color:#e8ecff}
+label{font-size:13px;color:#8b93b8}button{background:#7c6cff;color:#fff;border:0;padding:10px 16px;border-radius:10px;margin:2px;font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>div{flex:1;min-width:140px}
+.chk{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:14px}.chk input{width:auto;margin:0}
+a{color:#7c6cff}
+</style></head><body><div class="wrap">
+<h1>Export config</h1><a href="/admin">Back to admin</a>
+<div id="nologin" class="card" style="display:none">Please log in at <a href="/admin">/admin</a> first, then reopen this page.</div>
+<div id="form">
+<div class="card"><h3>Server</h3>
+<label>Fill from an existing server</label><select id="pick" onchange="fill()"><option value="">- manual -</option></select>
+<div class="row"><div><label>Config name</label><input id="name"></div><div><label>Protocol</label><input id="protocol" placeholder="VLESS, SSH, Trojan, Hysteria2, WireGuard..."></div></div>
+<div class="row"><div><label>Host</label><input id="host"></div><div><label>Port</label><input id="port" value="443"></div></div>
+<div class="row"><div><label>SNI</label><input id="sni"></div><div><label>DNS</label><input id="dns" value="1.1.1.1"></div></div>
+<label>Payload (optional)</label><input id="payload">
+<label>Extra config (JSON for the protocol)</label><textarea id="extra" rows="4"></textarea></div>
+<div class="card"><h3>Locks</h3>
+<div class="chk"><input type="checkbox" id="mobileOnly">Mobile data only</div>
+<label>Rooted devices</label><select id="rootPolicy"><option value="any">Works on any device</option><option value="require">Rooted devices only</option><option value="block">Block rooted devices</option></select>
+<div class="chk"><input type="checkbox" id="blockSniffers" checked>Block packet-capture / sniffer apps</div>
+<div class="chk"><input type="checkbox" id="blockVpn">Block when another VPN is active</div>
+<div class="chk"><input type="checkbox" id="hideDetails" checked>Hide server details in the app</div>
+<label>Expiry date (optional)</label><input type="date" id="expiry">
+<label>Config password (optional)</label><input id="pw" placeholder="Leave empty for no password"></div>
+<button onclick="gen()">Generate config</button>
+<div class="card" id="out" style="display:none"><label>Config text (send this or the file to users)</label><textarea id="res" rows="6" readonly></textarea>
+<button onclick="copyIt()">Copy</button><button onclick="dl()">Download .mtc file</button></div>
+</div></div>
+<script>
+const APP_KEY='moon-tunnel-default-key-v1';const T=localStorage.mt||'';const $=i=>document.getElementById(i);let SV=[];
+if(!T){$('nologin').style.display='block';$('form').style.display='none'}
+else fetch('/admin/api/servers',{headers:{Authorization:'Bearer '+T}}).then(r=>r.json()).then(l=>{if(!Array.isArray(l))return;SV=l;l.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=s.name;$('pick').appendChild(o)})});
+function fill(){const s=SV[$('pick').value];if(!s)return;$('name').value=s.name;$('protocol').value=s.protocol;$('host').value=s.host;$('port').value=s.port;$('sni').value=s.sni||'';$('dns').value=s.dns||'1.1.1.1';$('payload').value=s.payload||'';$('extra').value=s.extra||'';$('mobileOnly').checked=!!s.mobile_only;$('rootPolicy').value=s.require_root?'require':'any'}
+async function enc(obj,pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+ const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw||APP_KEY),'PBKDF2',false,['deriveKey']);
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:100000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt']);
+ const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(obj))));
+ const b=a=>btoa(String.fromCharCode(...a));return 'MTC1.'+btoa(JSON.stringify({v:1,pw:!!pw,s:b(salt),i:b(iv),c:b(ct)}))}
+async function gen(){const ex=$('extra').value.trim();if(ex){try{JSON.parse(ex)}catch(e){alert('Extra config is not valid JSON');return}}
+ if(!$('name').value||!$('protocol').value||!$('host').value){alert('Name, protocol and host are required');return}
+ const d=$('expiry').value;const exp=d?new Date(d+'T23:59:59').getTime():0;
+ const o={name:$('name').value,protocol:$('protocol').value,host:$('host').value,port:+$('port').value||443,sni:$('sni').value,payload:$('payload').value,dns:$('dns').value||'1.1.1.1',extra:ex,
+ mobileOnly:$('mobileOnly').checked,rootPolicy:$('rootPolicy').value,blockSniffers:$('blockSniffers').checked,blockVpn:$('blockVpn').checked,hideDetails:$('hideDetails').checked,expires:exp};
+ $('res').value=await enc(o,$('pw').value.trim());$('out').style.display='block'}
+function copyIt(){$('res').select();document.execCommand('copy')}
+function dl(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('res').value],{type:'text/plain'}));a.download=($('name').value||'config').replace(/\W+/g,'_')+'.mtc';a.click()}
+</script></body></html>

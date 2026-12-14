@@ -2,12 +2,15 @@ package com.moontunnel.app
 import android.app.Activity
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.net.Uri
 import android.net.VpnService
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -30,7 +33,10 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(b: Bundle?) {
     super.onCreate(b)
+    enableEdgeToEdge()
     val prefs = getSharedPreferences("moon", MODE_PRIVATE)
+    ThemeState.mode = prefs.getInt("theme", 0)
+    ThemeState.sysDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     prefs.getString("cfg", null)?.let { try { Remote.parse(it) } catch (e: Exception) {} }
     setContent { MoonTheme {
       var seen by remember { mutableStateOf(prefs.getBoolean("seen", false)) }
@@ -57,21 +63,28 @@ class MainActivity : ComponentActivity() {
     val did = remember { prefs.getString("did", null) ?: UUID.randomUUID().toString().also { prefs.edit().putString("did", it).apply() } }
     var tab by remember { mutableIntStateOf(0) }
     var sel by remember { mutableIntStateOf(prefs.getInt("server", 0)) }
-    var mobileOnly by remember { mutableStateOf(prefs.getBoolean("mobile", false)) }
-    var rootMode by remember { mutableStateOf(prefs.getBoolean("root", false)) }
+    var imported by remember { mutableStateOf(ConfigStore.load(prefs)) }
     var balance by remember { mutableLongStateOf(0L) }
     var errors by remember { mutableStateOf(listOf<String>()) }
     var busy by remember { mutableStateOf(false) }
     var wasConnected by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var showImport by remember { mutableStateOf(false) }
+    var importText by remember { mutableStateOf("") }
+    var importPw by remember { mutableStateOf("") }
+    var importMsg by remember { mutableStateOf("") }
     val connected = VpnState.connected.value
-    val server = Remote.servers.getOrNull(sel) ?: Remote.servers.firstOrNull() ?: Config("Loading...", "", "", 443)
+    val all = Remote.servers.toList() + imported
+    val server = all.getOrNull(sel) ?: all.firstOrNull() ?: Config("Loading...", "", "", 443)
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+      if (uri != null) importText = try { contentResolver.openInputStream(uri)?.bufferedReader()?.readText() ?: "" } catch (e: Exception) { "" }
+    }
 
     fun body() = JSONObject().put("device_id", did)
     fun apply(j: JSONObject) {
       if (j.optInt("http") != 200) return
-      val st = j.optLong("server_time")
-      balance = maxOf(0L, j.optLong("expires_at") - st) + j.optLong("balance_ms")
+      balance = maxOf(0L, j.optLong("expires_at") - j.optLong("server_time")) + j.optLong("balance_ms")
     }
     fun msg(j: JSONObject): String = when (j.optInt("http")) {
       0 -> "Cannot reach the server. Check your internet."
@@ -101,9 +114,8 @@ class MainActivity : ComponentActivity() {
         startService(Intent(this, TunnelService::class.java).setAction("STOP"))
         return
       }
-      if (Remote.servers.isEmpty()) { errors = listOf("Servers not loaded yet. Wait a moment."); return }
-      if (server.requireRoot && !rootMode) { errors = listOf("This server needs Rooted device mode. Turn it on in Settings."); return }
-      val cfg = server.copy(mobileDataOnly = server.mobileDataOnly || mobileOnly)
+      if (all.isEmpty()) { errors = listOf("Servers not loaded yet. Wait a moment."); return }
+      val cfg = server
       scope.launch {
         busy = true
         errors = Guard.check(this@MainActivity, cfg)
@@ -143,12 +155,29 @@ class MainActivity : ComponentActivity() {
       }
     }
 
+    fun doImport() {
+      val p = ConfigCrypto.parse(importText)
+      if (p == null) { importMsg = "This is not a valid Moon Tunnel config."; return }
+      if (p.needsPassword && importPw.isEmpty()) { importMsg = "This config needs a password."; return }
+      val j = ConfigCrypto.decrypt(p, if (p.needsPassword) importPw else null)
+      if (j == null) { importMsg = if (p.needsPassword) "Wrong password." else "The config is damaged."; return }
+      val exp = j.optLong("expires", 0L)
+      if (exp > 0 && System.currentTimeMillis() > exp) { importMsg = "This config has expired."; return }
+      ConfigStore.add(prefs, j)
+      imported = ConfigStore.load(prefs)
+      showImport = false; importText = ""; importPw = ""; importMsg = ""
+      Toast.makeText(this, "Config imported", Toast.LENGTH_SHORT).show()
+    }
+
+    if (showImport) ImportDialog(importText, { importText = it }, importPw, { importPw = it }, importMsg,
+      { picker.launch(arrayOf("*/*")) }, { doImport() }, { showImport = false; importMsg = "" })
+
     Scaffold(containerColor = Color.Transparent, bottomBar = {
       NavigationBar(containerColor = C.card) {
         listOf("Home" to Icons.Filled.Home, "Servers" to Icons.Filled.Dns, "Settings" to Icons.Filled.Settings)
           .forEachIndexed { i, (label, icon) ->
             NavigationBarItem(tab == i, { tab = i }, { Icon(icon, null) }, label = { Text(label) },
-              colors = NavigationBarItemDefaults.colors(selectedIconColor = C.text, indicatorColor = C.accent,
+              colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, indicatorColor = C.accent,
                 unselectedIconColor = C.sub, selectedTextColor = C.accent, unselectedTextColor = C.sub))
           }
       }
@@ -156,10 +185,13 @@ class MainActivity : ComponentActivity() {
       Box(Modifier.padding(pad)) {
         when (tab) {
           0 -> HomeScreen(connected, busy, remaining, server, errors, { toggle() }, { addTime() }, { tab = 1 })
-          1 -> ServersScreen(sel) { sel = it; prefs.edit().putInt("server", it).apply(); tab = 0 }
-          else -> SettingsScreen(mobileOnly, rootMode,
-            { mobileOnly = it; prefs.edit().putBoolean("mobile", it).apply() },
-            { rootMode = it; prefs.edit().putBoolean("root", it).apply() })
+          1 -> ServersScreen(all, sel, { sel = it; prefs.edit().putInt("server", it).apply(); tab = 0 },
+            { i ->
+              ConfigStore.remove(prefs, i - Remote.servers.size)
+              imported = ConfigStore.load(prefs)
+              sel = 0
+            }, { showImport = true })
+          else -> SettingsScreen(ThemeState.mode) { ThemeState.mode = it; prefs.edit().putInt("theme", it).apply() }
         }
       }
     }

@@ -15,22 +15,25 @@ object Guard {
 
   fun check(ctx: Context, cfg: Config): List<String> {
     val errors = mutableListOf<String>()
-    blocked.forEach { (pkg, name) ->
+    if (cfg.expires > 0 && System.currentTimeMillis() > cfg.expires) errors += "This config has expired."
+    if (cfg.blockSniffers) blocked.forEach { (pkg, name) ->
       try { ctx.packageManager.getPackageInfo(pkg, 0)
         errors += "Detected $name ($pkg). Stop or uninstall it, then try again."
       } catch (_: Exception) {}
     }
     val cm = ctx.getSystemService(ConnectivityManager::class.java)
     val caps = cm.getNetworkCapabilities(cm.activeNetwork)
-    if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true)
+    if (cfg.blockVpn && caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true)
       errors += "Another VPN is active. Turn it off first."
     if (cfg.mobileDataOnly && caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) != true)
       errors += "This config works on mobile data only. Turn off Wi-Fi."
-    if (cfg.requireRoot && !isRooted()) errors += "This config requires a rooted device."
-    if (android.os.Debug.isDebuggerConnected()) errors += "Debugger detected."
+    val rooted = isRooted()
+    if (cfg.requireRoot && !rooted) errors += "This config requires a rooted device."
+    if (cfg.blockRoot && rooted) errors += "This config does not work on rooted devices."
+    if (cfg.blockSniffers && android.os.Debug.isDebuggerConnected()) errors += "Debugger detected."
     return errors
   }
 
-  private fun isRooted() = listOf("/system/bin/su","/system/xbin/su","/sbin/su","/su/bin/su")
+  private fun isRooted() = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su", "/system/app/Superuser.apk")
     .any { File(it).exists() }
 }
