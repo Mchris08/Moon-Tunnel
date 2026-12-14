@@ -18,10 +18,18 @@ class TunnelService : VpnService() {
   override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
     if (i == null || i.action == "STOP") { shutdown(); return START_NOT_STICKY }
     val expiry = i.getLongExtra("expiry", 0)
+    val ms = expiry - System.currentTimeMillis()
+    if (i.action == "EXTEND") {
+      if (VpnState.connected.value && ms > 0) {
+        VpnState.expiry.longValue = expiry
+        handler.removeCallbacksAndMessages(null)
+        handler.postDelayed({ shutdown() }, ms)
+      }
+      return START_NOT_STICKY
+    }
     val cfg = Config(i.getStringExtra("name") ?: "Server", i.getStringExtra("protocol") ?: "vless",
       i.getStringExtra("host") ?: "", i.getIntExtra("port", 443),
       i.getStringExtra("sni") ?: "", i.getStringExtra("payload") ?: "")
-    val ms = expiry - System.currentTimeMillis()
     if (ms <= 0) { shutdown(); return START_NOT_STICKY }
     startForeground(1, notif())
     tun = Builder().setSession("Moon Tunnel").addAddress("10.8.0.2", 32)
@@ -36,10 +44,6 @@ class TunnelService : VpnService() {
 
   private fun shutdown() {
     handler.removeCallbacksAndMessages(null)
-    if (VpnState.connected.value) {
-      val rem = maxOf(0L, VpnState.expiry.longValue - System.currentTimeMillis())
-      getSharedPreferences("moon", MODE_PRIVATE).edit().putLong("balance", rem).apply()
-    }
     VpnState.connected.value = false
     VpnState.expiry.longValue = 0L
     Engine.stop(); tun?.close(); tun = null

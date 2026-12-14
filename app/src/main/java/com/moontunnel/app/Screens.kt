@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -31,9 +32,8 @@ fun Card2(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
 }
 
 @Composable
-fun HomeScreen(connected: Boolean, remaining: Long, server: Config, errors: List<String>,
+fun HomeScreen(connected: Boolean, busy: Boolean, remaining: Long, server: Config, errors: List<String>,
                onToggle: () -> Unit, onAddTime: () -> Unit, onServers: () -> Unit) {
-  val ctx = LocalContext.current
   val inf = rememberInfiniteTransition(label = "pulse")
   val pulse by inf.animateFloat(1f, 1.22f, infiniteRepeatable(tween(1300), RepeatMode.Reverse), label = "s")
   val c1 = if (connected) C.teal else C.accent
@@ -47,6 +47,14 @@ fun HomeScreen(connected: Boolean, remaining: Long, server: Config, errors: List
         Text("Moon Tunnel", fontSize = 22.sp, fontWeight = FontWeight.Bold)
       }
     }
+    if (Remote.announcement.value.isNotBlank()) item {
+      Card2 { Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Info, null, tint = C.teal); Spacer(Modifier.width(10.dp))
+        Text(Remote.announcement.value, fontSize = 14.sp) } }
+    }
+    if (Remote.maintenance.value) item {
+      Text("Server maintenance in progress. Connecting is paused.", color = C.red, textAlign = TextAlign.Center)
+    }
     item {
       Card2 {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -57,7 +65,7 @@ fun HomeScreen(connected: Boolean, remaining: Long, server: Config, errors: List
             Text(fmt(remaining), fontSize = 28.sp, fontWeight = FontWeight.Bold)
           }
           FilledTonalButton(onAddTime, shape = RoundedCornerShape(14.dp)) {
-            Icon(Icons.Filled.PlayCircle, null); Spacer(Modifier.width(6.dp)); Text("+30 min")
+            Icon(Icons.Filled.PlayCircle, null); Spacer(Modifier.width(6.dp)); Text("+ Time")
           }
         }
       }
@@ -67,13 +75,14 @@ fun HomeScreen(connected: Boolean, remaining: Long, server: Config, errors: List
         if (connected) Box(Modifier.size(200.dp).scale(pulse).background(c1.copy(alpha = 0.15f), CircleShape))
         Box(Modifier.size(170.dp).clip(CircleShape)
           .background(Brush.verticalGradient(listOf(c1, c2))).clickable { onToggle() }, Alignment.Center) {
-          Icon(Icons.Filled.PowerSettingsNew, null, Modifier.size(78.dp), tint = Color.White)
+          if (busy) CircularProgressIndicator(color = Color.White)
+          else Icon(Icons.Filled.PowerSettingsNew, null, Modifier.size(78.dp), tint = Color.White)
         }
       }
     }
     item {
-      Text(if (connected) "Connected" else "Tap to connect", fontSize = 22.sp, fontWeight = FontWeight.SemiBold,
-        color = if (connected) C.teal else C.text)
+      Text(if (busy) "Please wait..." else if (connected) "Connected" else "Tap to connect",
+        fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = if (connected) C.teal else C.text)
     }
     item {
       Card2(Modifier.clickable { onServers() }) {
@@ -102,21 +111,25 @@ fun HomeScreen(connected: Boolean, remaining: Long, server: Config, errors: List
   }
 }
 
-val socials = listOf(
-  Triple("Telegram", Icons.Filled.Share, "https://t.me/yourchannel"),
-  Triple("WhatsApp", Icons.Filled.Call, "https://wa.me/0000000000"),
-  Triple("YouTube", Icons.Filled.PlayCircle, "https://youtube.com/@yourchannel"),
-  Triple("Facebook", Icons.Filled.Language, "https://facebook.com/yourpage"))
+private class SD(val key: String, val label: String, val icon: ImageVector)
+private val socialDefs = listOf(
+  SD("telegram", "Telegram", Icons.Filled.Share), SD("whatsapp", "WhatsApp", Icons.Filled.Call),
+  SD("youtube", "YouTube", Icons.Filled.PlayCircle), SD("facebook", "Facebook", Icons.Filled.Language))
 
 @Composable
 fun SocialRow() {
   val ctx = LocalContext.current
+  val shown = socialDefs.filter { !Remote.socials[it.key].isNullOrBlank() }
+  if (shown.isEmpty()) return
   Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
-    socials.forEach { (name, icon, url) ->
-      Column(Modifier.clickable { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(46.dp).background(C.card, CircleShape), Alignment.Center) { Icon(icon, null, tint = C.accent) }
-        Text(name, color = C.sub, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+    shown.forEach { d ->
+      Column(Modifier.clickable {
+        var u = Remote.socials[d.key] ?: ""
+        if (!u.startsWith("http")) u = "https://$u"
+        try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } catch (e: Exception) {}
+      }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(46.dp).background(C.card, CircleShape), Alignment.Center) { Icon(d.icon, null, tint = C.accent) }
+        Text(d.label, color = C.sub, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
       }
     }
   }
@@ -127,8 +140,9 @@ fun ServersScreen(selected: Int, onSelect: (Int) -> Unit) {
   Column(Modifier.fillMaxSize().statusBarsPadding().padding(20.dp)) {
     Text("Servers", fontSize = 24.sp, fontWeight = FontWeight.Bold)
     Spacer(Modifier.height(12.dp))
+    if (Remote.servers.isEmpty()) Text("Loading servers...", color = C.sub)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-      itemsIndexed(servers) { i, s ->
+      itemsIndexed(Remote.servers) { i, s ->
         val sel = i == selected
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
           .background(if (sel) C.accent.copy(alpha = 0.25f) else C.card).clickable { onSelect(i) }.padding(16.dp),
@@ -137,7 +151,9 @@ fun ServersScreen(selected: Int, onSelect: (Int) -> Unit) {
           Spacer(Modifier.width(12.dp))
           Column(Modifier.weight(1f)) {
             Text(s.name, fontWeight = FontWeight.SemiBold)
-            Text(s.protocol + " : " + s.port, color = C.sub, fontSize = 13.sp)
+            val tags = listOfNotNull(if (s.requireRoot) "Root" else null, if (s.mobileDataOnly) "Mobile data" else null)
+            Text(s.protocol + " : " + s.port + (if (tags.isEmpty()) "" else "  |  " + tags.joinToString(", ")),
+              color = C.sub, fontSize = 13.sp)
           }
           if (sel) Icon(Icons.Filled.CheckCircle, null, tint = C.teal)
         }
@@ -163,14 +179,13 @@ fun SettingsScreen(mobileOnly: Boolean, rootMode: Boolean, onMobile: (Boolean) -
       Card2 {
         ToggleRow("Mobile data only", "Refuse to connect on Wi-Fi", mobileOnly, onMobile)
         HorizontalDivider(color = C.sub.copy(alpha = 0.2f))
-        ToggleRow("Rooted device mode", "Use configs that need root access", rootMode, onRoot)
+        ToggleRow("Rooted device mode", "Allow servers that need root access", rootMode, onRoot)
       }
     }
     item { Card2 {
       Text("Security", fontWeight = FontWeight.SemiBold)
       Text("Moon Tunnel will not start while packet-capture apps or another VPN are active.", color = C.sub, fontSize = 13.sp)
     } }
-    item { Text("Follow us", color = C.sub) }
     item { SocialRow() }
     item { Text("Moon Tunnel v1.1", color = C.sub, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
   }
