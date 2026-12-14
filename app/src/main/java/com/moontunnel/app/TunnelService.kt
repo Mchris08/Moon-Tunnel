@@ -1,0 +1,41 @@
+package com.moontunnel.app
+import android.app.*
+import android.content.Intent
+import android.net.VpnService
+import android.os.*
+
+class TunnelService : VpnService() {
+  private var tun: ParcelFileDescriptor? = null
+  private val handler = Handler(Looper.getMainLooper())
+
+  override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
+    if (i == null || i.action == "STOP") { shutdown(); return START_NOT_STICKY }
+    val expiry = i.getLongExtra("expiry", 0)
+    val cfg = Config(i.getStringExtra("name") ?: "Server", i.getStringExtra("protocol") ?: "vless",
+      i.getStringExtra("host") ?: "", i.getIntExtra("port", 443),
+      i.getStringExtra("sni") ?: "", i.getStringExtra("payload") ?: "")
+    val ms = expiry - System.currentTimeMillis()
+    if (ms <= 0) { shutdown(); return START_NOT_STICKY }
+    startForeground(1, notif())
+    tun = Builder().setSession("Moon Tunnel").addAddress("10.8.0.2", 32)
+      .addRoute("0.0.0.0", 0).addDnsServer(cfg.dns).setMtu(1500).establish()
+    Engine.start(tun!!.fd, cfg)
+    handler.postDelayed({ shutdown() }, ms)
+    return START_NOT_STICKY
+  }
+
+  private fun shutdown() {
+    handler.removeCallbacksAndMessages(null)
+    Engine.stop(); tun?.close(); tun = null
+    stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
+  }
+
+  private fun notif(): Notification {
+    val ch = "moon"
+    getSystemService(NotificationManager::class.java)
+      .createNotificationChannel(NotificationChannel(ch, "Moon Tunnel", NotificationManager.IMPORTANCE_LOW))
+    return Notification.Builder(this, ch).setContentTitle("Moon Tunnel connected")
+      .setSmallIcon(android.R.drawable.stat_sys_vpn_ic).build()
+  }
+  override fun onRevoke() = shutdown()
+}
