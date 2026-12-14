@@ -3,6 +3,13 @@ import android.app.*
 import android.content.Intent
 import android.net.VpnService
 import android.os.*
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+
+object VpnState {
+  val connected = mutableStateOf(false)
+  val expiry = mutableLongStateOf(0L)
+}
 
 class TunnelService : VpnService() {
   private var tun: ParcelFileDescriptor? = null
@@ -19,13 +26,22 @@ class TunnelService : VpnService() {
     startForeground(1, notif())
     tun = Builder().setSession("Moon Tunnel").addAddress("10.8.0.2", 32)
       .addRoute("0.0.0.0", 0).addDnsServer(cfg.dns).setMtu(1500).establish()
+    if (tun == null) { shutdown(); return START_NOT_STICKY }
     Engine.start(tun!!.fd, cfg)
+    VpnState.expiry.longValue = expiry
+    VpnState.connected.value = true
     handler.postDelayed({ shutdown() }, ms)
     return START_NOT_STICKY
   }
 
   private fun shutdown() {
     handler.removeCallbacksAndMessages(null)
+    if (VpnState.connected.value) {
+      val rem = maxOf(0L, VpnState.expiry.longValue - System.currentTimeMillis())
+      getSharedPreferences("moon", MODE_PRIVATE).edit().putLong("balance", rem).apply()
+    }
+    VpnState.connected.value = false
+    VpnState.expiry.longValue = 0L
     Engine.stop(); tun?.close(); tun = null
     stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
   }
