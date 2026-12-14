@@ -136,12 +136,18 @@ fun SocialRow() {
 }
 
 @Composable
-fun ServersScreen(list: List<Config>, selected: Int, onSelect: (Int) -> Unit, onDelete: (Int) -> Unit, onImport: () -> Unit) {
+fun ServersScreen(list: List<Config>, selected: Int, onSelect: (Int) -> Unit, onDelete: (Int) -> Unit, onImport: () -> Unit, onExport: () -> Unit) {
   Column(Modifier.fillMaxSize().statusBarsPadding().padding(20.dp)) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
       Text("Servers", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-      FilledTonalButton(onImport, shape = RoundedCornerShape(14.dp)) {
-        Icon(Icons.Filled.Add, null); Spacer(Modifier.width(6.dp)); Text("Import config")
+      Row {
+        FilledTonalButton(onImport, shape = RoundedCornerShape(14.dp)) {
+          Icon(Icons.Filled.Add, null); Spacer(Modifier.width(6.dp)); Text("Import")
+        }
+        Spacer(Modifier.width(8.dp))
+        OutlinedButton(onExport, shape = RoundedCornerShape(14.dp)) {
+          Icon(Icons.Filled.Share, null); Spacer(Modifier.width(6.dp)); Text("Export")
+        }
       }
     }
     Spacer(Modifier.height(12.dp))

@@ -172,6 +172,13 @@ class MainActivity : ComponentActivity() {
     if (showImport) ImportDialog(importText, { importText = it }, importPw, { importPw = it }, importMsg,
       { picker.launch(arrayOf("*/*")) }, { doImport() }, { showImport = false; importMsg = "" })
 
+    var showExport by remember { mutableStateOf(false) }
+    var saveText by remember { mutableStateOf("") }
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+      if (uri != null) try { contentResolver.openOutputStream(uri)?.use { it.write(saveText.toByteArray()) } } catch (e: Exception) {}
+    }
+    if (showExport) ExportDialog({ showExport = false }) { text, nm -> saveText = text; saver.launch(nm + ".mtc") }
+
     Scaffold(containerColor = Color.Transparent, bottomBar = {
       NavigationBar(containerColor = C.card) {
         listOf("Home" to Icons.Filled.Home, "Servers" to Icons.Filled.Dns, "Settings" to Icons.Filled.Settings)
@@ -190,7 +197,7 @@ class MainActivity : ComponentActivity() {
               ConfigStore.remove(prefs, i - Remote.servers.size)
               imported = ConfigStore.load(prefs)
               sel = 0
-            }, { showImport = true })
+            }, { showImport = true }, { showExport = true })
           else -> SettingsScreen(ThemeState.mode) { ThemeState.mode = it; prefs.edit().putInt("theme", it).apply() }
         }
       }
