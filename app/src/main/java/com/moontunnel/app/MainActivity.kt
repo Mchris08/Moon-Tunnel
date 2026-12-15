@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -67,6 +68,7 @@ class MainActivity : ComponentActivity() {
     var balance by remember { mutableLongStateOf(0L) }
     var errors by remember { mutableStateOf(listOf<String>()) }
     var busy by remember { mutableStateOf(false) }
+    var job by remember { mutableStateOf<Job?>(null) }
     var wasConnected by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showChooser by remember { mutableStateOf(false) }
@@ -112,13 +114,16 @@ class MainActivity : ComponentActivity() {
         startService(Intent(this, TunnelService::class.java).setAction("STOP"))
         return
       }
-      if (busy) return
+      if (busy) { job?.cancel(); busy = false; AppLog.add("cancelled"); return }
       if (all.isEmpty()) { errors = listOf("Servers not loaded yet. Wait a moment."); return }
       val cfg = server
-      scope.launch {
+      job = scope.launch {
         busy = true
+        AppLog.add("checking device...")
         errors = Guard.check(this@MainActivity, cfg, did)
+        if (errors.isNotEmpty()) AppLog.add("blocked: " + errors.joinToString("; "))
         if (errors.isEmpty()) {
+          AppLog.add("asking server for time...")
           val j = Api.post("/api/connect", body())
           if (j.optInt("http") == 200) {
             apply(j)
