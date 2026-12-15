@@ -72,8 +72,11 @@ private class AndroidPlatform(private val svc: TunnelService) : PlatformInterfac
     try {
       val n = pick()
       val name = if (n == null) null else cm.getLinkProperties(n)?.interfaceName
-      if (name == null) { l.updateDefaultInterface("", -1, false, false); return }
+      if (name == null) { AppLog.add("network: none"); l.updateDefaultInterface("", -1, false, false); return }
       val idx = try { JNetIf.getByName(name)?.index ?: 0 } catch (e: Throwable) { 0 }
+      val caps = cm.getNetworkCapabilities(n)
+      val kind = if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) "wifi" else if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true) "cellular" else "other"
+      AppLog.add("network: " + name + " idx=" + idx + " " + kind)
       l.updateDefaultInterface(name, idx, false, false)
     } catch (e: Throwable) { Log.e("MoonEngine", "report", e) }
   }
@@ -148,11 +151,13 @@ private class AndroidPlatform(private val svc: TunnelService) : PlatformInterfac
     try { b.addDisallowedApplication("com.termux") } catch (e: Throwable) {}
     val ex = t.getExcludePackage()
     while (ex != null && ex.hasNext()) { try { b.addDisallowedApplication(ex.next()) } catch (e: Throwable) {} }
+    AppLog.add("tun: mtu=" + t.getMTU() + " v6=" + has6 + " autoRoute=" + t.getAutoRoute())
     val pfd = b.establish() ?: throw IllegalStateException("VPN permission not granted")
+    AppLog.add("tun established")
     return pfd.detachFd()
   }
 
-  override fun autoDetectInterfaceControl(fd: Int) { svc.protect(fd) }
+  override fun autoDetectInterfaceControl(fd: Int) { if (!svc.protect(fd)) AppLog.add("protect failed fd=" + fd) }
   override fun cancelNotification(a: String?, b: Int) {}
   override fun checkPlatformShell() {}
   override fun clearDNSCache() {}
@@ -194,8 +199,10 @@ object Engine {
     override fun writeDebugMessage(m: String?) { Log.d("MoonEngine", m ?: "") }
   }
 
+  @Synchronized
   fun start(svc: TunnelService, cfg: Config) {
-    stop()
+    stopLocked()
+    AppLog.add("start " + cfg.protocol + " " + cfg.host + ":" + cfg.port)
     if (cfg.protocol.equals("ssh", true)) {
       val from = try { JSONObject(cfg.extra).optJSONObject("mt")?.optString("from", "none") ?: "none" } catch (e: Exception) { "none" }
       if (from != "none") throw IllegalStateException("Connect From mode '" + from + "' is not built yet. Use None (Direct).")
@@ -211,7 +218,10 @@ object Engine {
       Libbox.setup(o)
       setupDone = true
     }
-    val json = SingConfig.build(cfg)
+    val logFile = File(svc.filesDir, "work/box.log")
+    try { logFile.delete() } catch (e: Exception) {}
+    AppLog.boxPath = logFile.absolutePath
+    val json = SingConfig.build(cfg, logFile.absolutePath)
     Libbox.checkConfig(json)
     val p = AndroidPlatform(svc)
     val s = Libbox.newCommandServer(handler, p)
@@ -219,9 +229,14 @@ object Engine {
     server = s
     s.start()
     s.startOrReloadService(json, OverrideOptions())
+    AppLog.add("engine started")
   }
 
-  fun stop() {
+  @Synchronized
+  fun stop() { stopLocked() }
+
+  private fun stopLocked() {
+    AppLog.add("engine stop")
     try { server?.closeService() } catch (e: Throwable) { Log.e("MoonEngine", "closeService", e) }
     try { server?.close() } catch (e: Throwable) { Log.e("MoonEngine", "close", e) }
     server = null

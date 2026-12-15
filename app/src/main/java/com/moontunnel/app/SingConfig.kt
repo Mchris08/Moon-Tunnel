@@ -21,9 +21,11 @@ object SingConfig {
     return ob
   }
 
-  fun build(c: Config): String {
+  fun build(c: Config, logPath: String? = null): String {
     val root = JSONObject()
-    root.put("log", JSONObject().put("level", "warn"))
+    val lg = JSONObject().put("level", "info")
+    if (logPath != null) lg.put("output", logPath)
+    root.put("log", lg)
     root.put("dns", JSONObject().put("servers", JSONArray()
       .put(JSONObject().put("type", "local").put("tag", "local"))
       .put(JSONObject().put("type", "https").put("tag", "remote").put("server", c.dns).put("detour", "proxy")))

@@ -12,10 +12,12 @@ object VpnState {
   val connected = mutableStateOf(false)
   val expiry = mutableLongStateOf(0L)
   val error = mutableStateOf("")
+  val connecting = mutableStateOf(false)
 }
 
 class TunnelService : VpnService() {
   private val handler = Handler(Looper.getMainLooper())
+  @Volatile private var gen = 0
 
   fun newBuilder(): VpnService.Builder = Builder()
 
@@ -38,10 +40,15 @@ class TunnelService : VpnService() {
     if (ms <= 0) { shutdown(); return START_NOT_STICKY }
     startForeground(1, notif())
     VpnState.error.value = ""
+    VpnState.connecting.value = true
+    val my = ++gen
+    AppLog.add("connecting...")
     Thread {
       try {
         Engine.start(this, cfg)
         handler.post {
+          if (my != gen) return@post
+          VpnState.connecting.value = false
           VpnState.expiry.longValue = expiry
           VpnState.connected.value = true
           handler.postDelayed({ shutdown() }, ms)
@@ -49,7 +56,9 @@ class TunnelService : VpnService() {
       } catch (e: Throwable) {
         Log.e("MoonTunnel", "engine start failed", e)
         val msg = e.message ?: e.toString()
+        AppLog.add("ERROR: " + msg)
         handler.post {
+          if (my != gen) return@post
           VpnState.error.value = msg
           Toast.makeText(this, "Connect failed: " + msg, Toast.LENGTH_LONG).show()
           shutdown()
@@ -60,6 +69,9 @@ class TunnelService : VpnService() {
   }
 
   private fun shutdown() {
+    gen++
+    VpnState.connecting.value = false
+    AppLog.add("disconnected")
     handler.removeCallbacksAndMessages(null)
     VpnState.connected.value = false
     VpnState.expiry.longValue = 0L

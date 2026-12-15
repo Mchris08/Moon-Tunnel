@@ -108,11 +108,11 @@ class MainActivity : ComponentActivity() {
     val remaining = if (connected) maxOf(0L, VpnState.expiry.longValue - now) else balance
 
     fun toggle() {
-      if (busy) return
-      if (connected) {
+      if (connected || VpnState.connecting.value) {
         startService(Intent(this, TunnelService::class.java).setAction("STOP"))
         return
       }
+      if (busy) return
       if (all.isEmpty()) { errors = listOf("Servers not loaded yet. Wait a moment."); return }
       val cfg = server
       scope.launch {
@@ -126,7 +126,8 @@ class MainActivity : ComponentActivity() {
             val i = Intent(this@MainActivity, TunnelService::class.java)
               .putExtra("expiry", exp).putExtra("name", cfg.name).putExtra("protocol", cfg.protocol)
               .putExtra("host", cfg.host).putExtra("port", cfg.port)
-              .putExtra("sni", cfg.sni).putExtra("payload", cfg.payload).putExtra("extra", cfg.extra).putExtra("dns", cfg.dns)
+              .putExtra("sni", cfg.sni).putExtra("payload", cfg.payload)
+              .putExtra("extra", cfg.extra).putExtra("dns", cfg.dns)
             pendingVpn = i
             val p = VpnService.prepare(this@MainActivity)
             if (p != null) vpnPerm.launch(p) else startForegroundService(i)
@@ -202,7 +203,7 @@ class MainActivity : ComponentActivity() {
 
     Scaffold(containerColor = Color.Transparent, bottomBar = {
       NavigationBar(containerColor = C.card) {
-        listOf("Home" to Icons.Filled.Home, "Servers" to Icons.Filled.Dns, "Settings" to Icons.Filled.Settings)
+        listOf("Home" to Icons.Filled.Home, "Servers" to Icons.Filled.Dns, "Logs" to Icons.Filled.Description, "Settings" to Icons.Filled.Settings)
           .forEachIndexed { i, (label, icon) ->
             NavigationBarItem(tab == i, { tab = i }, { Icon(icon, null) }, label = { Text(label) },
               colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, indicatorColor = C.accent,
@@ -212,7 +213,7 @@ class MainActivity : ComponentActivity() {
     }) { pad ->
       Box(Modifier.padding(pad)) {
         when (tab) {
-          0 -> HomeScreen(connected, busy, remaining, server, errors, { toggle() }, { addTime() }, { tab = 1 })
+          0 -> HomeScreen(connected, busy || VpnState.connecting.value, remaining, server, errors, { toggle() }, { addTime() }, { tab = 1 })
           1 -> ServersScreen(all, sel, { sel = it; prefs.edit().putInt("server", it).apply(); tab = 0 },
             { i -> editIdx = i - Remote.servers.size },
             { i ->
@@ -225,6 +226,7 @@ class MainActivity : ComponentActivity() {
               else if (server.locked) Toast.makeText(this@MainActivity, "This config is locked and cannot be exported.", Toast.LENGTH_SHORT).show()
               else showExport = true
             })
+          2 -> LogScreen()
           else -> SettingsScreen(ThemeState.mode, { ThemeState.mode = it; prefs.edit().putInt("theme", it).apply() }, did)
         }
       }
