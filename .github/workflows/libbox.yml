@@ -24,6 +24,8 @@ jobs:
       - name: Build libbox
         working-directory: sing-box
         run: |
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          make lib_install || { go install -v github.com/sagernet/gomobile/cmd/gomobile@latest; go install -v github.com/sagernet/gomobile/cmd/gobind@latest; }
           export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}"
           make lib_android || go run ./cmd/internal/build_libbox -target android
           ls -la
