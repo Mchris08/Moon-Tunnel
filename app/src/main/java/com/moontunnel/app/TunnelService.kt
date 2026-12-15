@@ -3,17 +3,21 @@ import android.app.*
 import android.content.Intent
 import android.net.VpnService
 import android.os.*
+import android.util.Log
+import android.widget.Toast
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 
 object VpnState {
   val connected = mutableStateOf(false)
   val expiry = mutableLongStateOf(0L)
+  val error = mutableStateOf("")
 }
 
 class TunnelService : VpnService() {
-  private var tun: ParcelFileDescriptor? = null
   private val handler = Handler(Looper.getMainLooper())
+
+  fun newBuilder(): VpnService.Builder = Builder()
 
   override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
     if (i == null || i.action == "STOP") { shutdown(); return START_NOT_STICKY }
@@ -33,13 +37,25 @@ class TunnelService : VpnService() {
       dns = i.getStringExtra("dns") ?: "1.1.1.1", extra = i.getStringExtra("extra") ?: "")
     if (ms <= 0) { shutdown(); return START_NOT_STICKY }
     startForeground(1, notif())
-    tun = Builder().setSession("Moon Tunnel").addAddress("10.8.0.2", 32)
-      .addRoute("0.0.0.0", 0).addDnsServer(cfg.dns).setMtu(1500).establish()
-    if (tun == null) { shutdown(); return START_NOT_STICKY }
-    Engine.start(tun!!.fd, cfg)
-    VpnState.expiry.longValue = expiry
-    VpnState.connected.value = true
-    handler.postDelayed({ shutdown() }, ms)
+    VpnState.error.value = ""
+    Thread {
+      try {
+        Engine.start(this, cfg)
+        handler.post {
+          VpnState.expiry.longValue = expiry
+          VpnState.connected.value = true
+          handler.postDelayed({ shutdown() }, ms)
+        }
+      } catch (e: Throwable) {
+        Log.e("MoonTunnel", "engine start failed", e)
+        val msg = e.message ?: e.toString()
+        handler.post {
+          VpnState.error.value = msg
+          Toast.makeText(this, "Connect failed: " + msg, Toast.LENGTH_LONG).show()
+          shutdown()
+        }
+      }
+    }.start()
     return START_NOT_STICKY
   }
 
@@ -47,7 +63,7 @@ class TunnelService : VpnService() {
     handler.removeCallbacksAndMessages(null)
     VpnState.connected.value = false
     VpnState.expiry.longValue = 0L
-    Engine.stop(); tun?.close(); tun = null
+    Thread { try { Engine.stop() } catch (e: Throwable) {} }.start()
     stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
   }
 
@@ -55,7 +71,7 @@ class TunnelService : VpnService() {
     val ch = "moon"
     getSystemService(NotificationManager::class.java)
       .createNotificationChannel(NotificationChannel(ch, "Moon Tunnel", NotificationManager.IMPORTANCE_LOW))
-    return Notification.Builder(this, ch).setContentTitle("Moon Tunnel connected")
+    return Notification.Builder(this, ch).setContentTitle("Moon Tunnel")
       .setSmallIcon(android.R.drawable.ic_lock_lock).build()
   }
   override fun onRevoke() = shutdown()
