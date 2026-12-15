@@ -6,6 +6,7 @@ android {
     applicationId = "com.moontunnel.app"
     minSdk = 26; targetSdk = 34
     versionCode = 2; versionName = "1.1"
+    ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     buildConfigField("String", "API_BASE", "\"https://YOUR-DOMAIN.com/api\"")
   }
   buildFeatures { compose = true; buildConfig = true }
@@ -23,4 +24,5 @@ dependencies {
   implementation("androidx.activity:activity-compose:1.9.0")
   implementation("androidx.core:core-ktx:1.13.1")
   implementation("com.squareup.okhttp3:okhttp:4.12.0")
+  implementation(files("libs/libbox.aar"))
 }

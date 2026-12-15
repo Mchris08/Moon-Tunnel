@@ -11,8 +11,8 @@ object SingConfig {
 
   fun outbound(c: Config): JSONObject {
     val ob = if (c.extra.isNotBlank()) JSONObject(c.extra) else JSONObject()
-    val type = ob.optString("type").ifEmpty { types[c.protocol.lowercase()] ?: c.protocol.lowercase() }
     ob.remove("mt")
+    val type = ob.optString("type").ifEmpty { types[c.protocol.lowercase()] ?: c.protocol.lowercase() }
     ob.put("type", type).put("tag", "proxy")
     if (!ob.has("server") && c.host.isNotBlank()) ob.put("server", c.host)
     if (!ob.has("server_port") && c.port > 0) ob.put("server_port", c.port)
@@ -25,14 +25,18 @@ object SingConfig {
     val root = JSONObject()
     root.put("log", JSONObject().put("level", "warn"))
     root.put("dns", JSONObject().put("servers", JSONArray()
-      .put(JSONObject().put("tag", "remote").put("address", "https://" + c.dns + "/dns-query").put("detour", "proxy"))
-      .put(JSONObject().put("tag", "local").put("address", "local").put("detour", "direct")))
-      .put("rules", JSONArray().put(JSONObject().put("outbound", "any").put("server", "local"))))
+      .put(JSONObject().put("type", "local").put("tag", "local"))
+      .put(JSONObject().put("type", "https").put("tag", "remote").put("server", c.dns).put("detour", "proxy")))
+      .put("final", "remote"))
     root.put("inbounds", JSONArray().put(JSONObject().put("type", "tun").put("tag", "tun-in")
       .put("address", JSONArray().put("172.19.0.1/30")).put("auto_route", true).put("stack", "gvisor")))
     root.put("outbounds", JSONArray().put(outbound(c))
       .put(JSONObject().put("type", "direct").put("tag", "direct")))
-    root.put("route", JSONObject().put("auto_detect_interface", true).put("final", "proxy"))
+    root.put("route", JSONObject()
+      .put("rules", JSONArray()
+        .put(JSONObject().put("action", "sniff"))
+        .put(JSONObject().put("protocol", "dns").put("action", "hijack-dns")))
+      .put("auto_detect_interface", true).put("default_domain_resolver", "local").put("final", "proxy"))
     return root.toString()
   }
 }

@@ -29,7 +29,8 @@ class TunnelService : VpnService() {
     }
     val cfg = Config(i.getStringExtra("name") ?: "Server", i.getStringExtra("protocol") ?: "vless",
       i.getStringExtra("host") ?: "", i.getIntExtra("port", 443),
-      i.getStringExtra("sni") ?: "", i.getStringExtra("payload") ?: "")
+      i.getStringExtra("sni") ?: "", i.getStringExtra("payload") ?: "",
+      dns = i.getStringExtra("dns") ?: "1.1.1.1", extra = i.getStringExtra("extra") ?: "")
     if (ms <= 0) { shutdown(); return START_NOT_STICKY }
     startForeground(1, notif())
     tun = Builder().setSession("Moon Tunnel").addAddress("10.8.0.2", 32)
