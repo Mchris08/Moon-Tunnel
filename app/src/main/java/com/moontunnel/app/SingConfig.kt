@@ -12,6 +12,7 @@ object SingConfig {
   fun outbound(c: Config): JSONObject {
     val ob = if (c.extra.isNotBlank()) JSONObject(c.extra) else JSONObject()
     val type = ob.optString("type").ifEmpty { types[c.protocol.lowercase()] ?: c.protocol.lowercase() }
+    ob.remove("mt")
     ob.put("type", type).put("tag", "proxy")
     if (!ob.has("server") && c.host.isNotBlank()) ob.put("server", c.host)
     if (!ob.has("server_port") && c.port > 0) ob.put("server_port", c.port)

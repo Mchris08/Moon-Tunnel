@@ -23,70 +23,16 @@ import androidx.compose.ui.window.DialogProperties
 import org.json.JSONObject
 
 @Composable
-private fun Fld(label: String, v: String, on: (String) -> Unit, lines: Int = 1) {
+internal fun Fld(label: String, v: String, on: (String) -> Unit, lines: Int = 1) {
   OutlinedTextField(v, on, label = { Text(label) }, singleLine = lines == 1, maxLines = lines,
     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
 }
 
 @Composable
-private fun Sw(title: String, v: Boolean, on: (Boolean) -> Unit) {
+internal fun Sw(title: String, v: Boolean, on: (Boolean) -> Unit) {
   Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
     Text(title, Modifier.weight(1f))
     Switch(v, on, colors = SwitchDefaults.colors(checkedTrackColor = C.accent))
-  }
-}
-
-@Composable
-fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> Unit) {
-  var name by remember { mutableStateOf(initial?.name ?: "") }
-  var protocol by remember { mutableStateOf(initial?.protocol ?: "") }
-  var host by remember { mutableStateOf(initial?.host ?: "") }
-  var port by remember { mutableStateOf((initial?.port ?: 443).toString()) }
-  var sni by remember { mutableStateOf(initial?.sni ?: "") }
-  var payload by remember { mutableStateOf(initial?.payload ?: "") }
-  var dns by remember { mutableStateOf(initial?.dns ?: "1.1.1.1") }
-  var extra by remember { mutableStateOf(initial?.extra ?: "") }
-  var err by remember { mutableStateOf("") }
-
-  fun save() {
-    if (name.isBlank() || protocol.isBlank() || host.isBlank()) { err = "Name, protocol and host are required."; return }
-    if (extra.isNotBlank()) {
-      try { JSONObject(extra) } catch (e: Exception) { err = "Protocol settings must be valid JSON."; return }
-    }
-    onSave(JSONObject().put("name", name.trim()).put("protocol", protocol.trim()).put("host", host.trim())
-      .put("port", port.toIntOrNull() ?: 443).put("sni", sni.trim()).put("payload", payload)
-      .put("dns", dns.ifBlank { "1.1.1.1" }).put("extra", extra.trim())
-      .put("locked", false).put("mobileOnly", false).put("rootPolicy", "any")
-      .put("blockSniffers", true).put("blockVpn", false).put("hideDetails", false).put("expires", 0L))
-  }
-
-  Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-    Surface(Modifier.fillMaxSize(), color = C.bg1) {
-      Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Text(if (initial == null) "New config" else "Edit config", fontSize = 24.sp,
-            fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-          IconButton(onClose) { Icon(Icons.Filled.Close, null) }
-        }
-        Spacer(Modifier.height(8.dp))
-        Fld("Config name", name, { name = it })
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
-          listOf("VLESS", "VMess", "Trojan", "Shadowsocks", "Hysteria2", "TUIC", "WireGuard", "SSH", "ShadowTLS").forEach {
-            FilterChip(protocol == it, { protocol = it }, { Text(it) }, modifier = Modifier.padding(end = 6.dp))
-          }
-        }
-        Fld("Protocol", protocol, { protocol = it })
-        Fld("Host", host, { host = it })
-        Fld("Port", port, { port = it })
-        Fld("SNI (optional)", sni, { sni = it })
-        Fld("Payload (optional)", payload, { payload = it })
-        Fld("DNS", dns, { dns = it })
-        Fld("Protocol settings (JSON: uuid, password, tls...)", extra, { extra = it }, 5)
-        if (err.isNotEmpty()) Text(err, color = C.red, modifier = Modifier.padding(bottom = 8.dp))
-        Button({ save() }, Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) { Text("Save") }
-        Spacer(Modifier.height(40.dp))
-      }
-    }
   }
 }
 
