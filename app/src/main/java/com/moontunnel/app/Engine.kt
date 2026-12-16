@@ -200,12 +200,18 @@ object Engine {
   }
 
   @Synchronized
-  fun start(svc: TunnelService, cfg: Config) {
+  fun start(svc: TunnelService, cfg0: Config) {
     stopLocked()
+    var cfg = cfg0
     AppLog.add("start " + cfg.protocol + " " + cfg.host + ":" + cfg.port)
     if (cfg.protocol.equals("ssh", true)) {
-      val from = try { JSONObject(cfg.extra).optJSONObject("mt")?.optString("from", "none") ?: "none" } catch (e: Exception) { "none" }
-      if (from != "none") throw IllegalStateException("Connect From mode '" + from + "' is not built yet. Use None (Direct).")
+      val mt = try { JSONObject(cfg.extra).optJSONObject("mt") ?: JSONObject() } catch (e: Exception) { JSONObject() }
+      val from = mt.optString("from", "none")
+      if (from == "dnstt") throw IllegalStateException("DNSTT is not built yet.")
+      if (from != "none") {
+        val rp = Relay.start(svc, cfg, mt)
+        cfg = cfg.copy(host = "127.0.0.1", port = rp)
+      }
     }
     if (!setupDone) {
       val o = SetupOptions()
@@ -237,6 +243,7 @@ object Engine {
 
   private fun stopLocked() {
     AppLog.add("engine stop")
+    try { Relay.stop() } catch (e: Throwable) {}
     try { server?.closeService() } catch (e: Throwable) { Log.e("MoonEngine", "closeService", e) }
     try { server?.close() } catch (e: Throwable) { Log.e("MoonEngine", "close", e) }
     server = null

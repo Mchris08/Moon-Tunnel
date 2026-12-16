@@ -67,7 +67,7 @@ fun LogScreen() {
       TextButton({ AppLog.clear(); box = "" }) { Text("Clear") }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-      SelectionContainer { Text(text, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = C.text) }
+      SelectionContainer { Text(text, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = C.text) }
     }
   }
 }
