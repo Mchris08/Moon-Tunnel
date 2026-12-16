@@ -139,7 +139,7 @@ fun SocialRow() {
 fun ServersScreen(list: List<Config>, selected: Int, onSelect: (Int) -> Unit, onEdit: (Int) -> Unit,
                   onDelete: (Int) -> Unit, onImport: () -> Unit, onNew: () -> Unit, onExport: () -> Unit) {
   Column(Modifier.fillMaxSize().statusBarsPadding().padding(20.dp)) {
-    Text("Servers", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+    Text("Configs", fontSize = 24.sp, fontWeight = FontWeight.Bold)
     Spacer(Modifier.height(12.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       FilledTonalButton(onImport, Modifier.weight(1f), shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {

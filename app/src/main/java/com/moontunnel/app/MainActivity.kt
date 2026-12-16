@@ -189,7 +189,7 @@ class MainActivity : ComponentActivity() {
         startImport(t)
       }
     }
-    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
       if (uri != null) try { contentResolver.openOutputStream(uri)?.use { it.write(saveText.toByteArray()) } } catch (e: Exception) {}
     }
 
@@ -208,7 +208,7 @@ class MainActivity : ComponentActivity() {
 
     Scaffold(containerColor = Color.Transparent, bottomBar = {
       NavigationBar(containerColor = C.card) {
-        listOf("Home" to Icons.Filled.Home, "Servers" to Icons.Filled.Dns, "Logs" to Icons.Filled.Description, "Settings" to Icons.Filled.Settings)
+        listOf("Home" to Icons.Filled.Home, "Configs" to Icons.Filled.Dns, "Logs" to Icons.Filled.Description, "Settings" to Icons.Filled.Settings)
           .forEachIndexed { i, (label, icon) ->
             NavigationBarItem(tab == i, { tab = i }, { Icon(icon, null) }, label = { Text(label) },
               colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, indicatorColor = C.accent,
