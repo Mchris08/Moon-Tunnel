@@ -107,7 +107,6 @@ fun HomeScreen(connected: Boolean, busy: Boolean, remaining: Long, server: Confi
         errors.forEach { Text("- $it", color = C.red, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp)) }
       }
     }
-    item { SocialRow() }
   }
 }
 
@@ -230,7 +229,6 @@ fun SettingsScreen(themeMode: Int, onTheme: (Int) -> Unit, deviceId: String) {
       Text("Config locks", fontWeight = FontWeight.SemiBold)
       Text("Mobile data only, root rules, packet-capture protection, expiry, device lock and passwords are set when a config is exported. They cannot be changed here.", color = C.sub, fontSize = 13.sp)
     } }
-    item { SocialRow() }
     item { Text("Moon Tunnel v1.3", color = C.sub, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
   }
 }

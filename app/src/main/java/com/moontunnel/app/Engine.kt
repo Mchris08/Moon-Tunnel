@@ -148,9 +148,21 @@ private class AndroidPlatform(private val svc: TunnelService) : PlatformInterfac
         while (e4 != null && e4.hasNext()) { val p = e4.next(); b.excludeRoute(IpPrefix(InetAddress.getByName(p.address()), p.prefix())) }
       }
     }
-    try { b.addDisallowedApplication("com.termux") } catch (e: Throwable) {}
-    val ex = t.getExcludePackage()
-    while (ex != null && ex.hasNext()) { try { b.addDisallowedApplication(ex.next()) } catch (e: Throwable) {} }
+    val sp = svc.getSharedPreferences("moon", 0)
+    val smode = sp.getInt("split_mode", 0)
+    val sapps = (sp.getStringSet("split_apps", null) ?: emptySet<String>()).filter { it != svc.packageName && it != "com.termux" }
+    if (smode == 2 && sapps.isNotEmpty()) {
+      sapps.forEach { try { b.addAllowedApplication(it) } catch (e: Throwable) {} }
+      AppLog.add("split: only " + sapps.size + " apps use the VPN")
+    } else {
+      try { b.addDisallowedApplication("com.termux") } catch (e: Throwable) {}
+      if (smode == 1 && sapps.isNotEmpty()) {
+        sapps.forEach { try { b.addDisallowedApplication(it) } catch (e: Throwable) {} }
+        AppLog.add("split: " + sapps.size + " apps bypass the VPN")
+      }
+      val ex = t.getExcludePackage()
+      while (ex != null && ex.hasNext()) { try { b.addDisallowedApplication(ex.next()) } catch (e: Throwable) {} }
+    }
     AppLog.add("tun: mtu=" + t.getMTU() + " v6=" + has6 + " autoRoute=" + t.getAutoRoute())
     val pfd = b.establish() ?: throw IllegalStateException("VPN permission not granted")
     AppLog.add("tun established")
@@ -204,6 +216,8 @@ object Engine {
     stopLocked()
     var cfg = cfg0
     AppLog.add("start " + cfg.protocol + " " + cfg.host + ":" + cfg.port)
+    Opts.load(svc.getSharedPreferences("moon", 0))
+    if (Opts.dns.isNotBlank()) { cfg = cfg.copy(dns = Opts.dns.trim()); AppLog.add("dns override " + cfg.dns) }
     if (cfg.protocol.equals("ssh", true)) {
       val mt = try { JSONObject(cfg.extra).optJSONObject("mt") ?: JSONObject() } catch (e: Exception) { JSONObject() }
       val from = mt.optString("from", "none")

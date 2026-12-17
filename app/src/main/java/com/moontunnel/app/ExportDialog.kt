@@ -53,10 +53,10 @@ fun ExportDialog(cfg: Config, onClose: () -> Unit, onSave: (String, String) -> U
 
   fun generate() {
     val d = days.toLongOrNull() ?: 0L
-    val locked = lock || mobile || vpn || root != 0 || hwid.isNotBlank() || d > 0 || hide
+    val locked = lock || mobile || root != 0 || hwid.isNotBlank() || d > 0 || hide
     val o = ConfigStore.toJson(cfg).put("name", fname.ifBlank { cfg.name })
       .put("locked", locked).put("mobileOnly", mobile).put("rootPolicy", listOf("any", "require", "block")[root])
-      .put("blockSniffers", sniffers).put("blockVpn", vpn).put("hideDetails", hide)
+      .put("blockSniffers", sniffers).put("blockVpn", true).put("hideDetails", hide)
       .put("hwid", hwid.trim()).put("expires", if (d > 0) System.currentTimeMillis() + d * 86400000L else 0L)
     result = ConfigCrypto.encrypt(o, pw.trim().ifEmpty { null })
   }
@@ -74,8 +74,7 @@ fun ExportDialog(cfg: Config, onClose: () -> Unit, onSave: (String, String) -> U
         Sw("Lock config (no editing or re-export)", lock) { lock = it }
         Sw("Hide server details", hide) { hide = it }
         Sw("Mobile data only", mobile) { mobile = it }
-        Sw("Block packet-capture apps", sniffers) { sniffers = it }
-        Sw("Block when another VPN is active", vpn) { vpn = it }
+        Sw("Anti-sniffing (block packet-capture apps)", sniffers) { sniffers = it }
         Text("Rooted devices", Modifier.padding(top = 8.dp))
         Row(Modifier.horizontalScroll(rememberScrollState())) {
           listOf("Any device", "Root only", "No root").forEachIndexed { i, l ->

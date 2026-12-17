@@ -61,11 +61,15 @@ class MainActivity : ComponentActivity() {
   @Composable
   private fun MainApp(prefs: SharedPreferences) {
     val scope = rememberCoroutineScope()
-    val did = remember { prefs.getString("did", null) ?: UUID.randomUUID().toString().also { prefs.edit().putString("did", it).apply() } }
+    val did = remember {
+      val aid = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID)
+      if (!aid.isNullOrBlank() && aid != "9774d56d682e549c") aid
+      else prefs.getString("did", null) ?: UUID.randomUUID().toString().also { prefs.edit().putString("did", it).apply() }
+    }
     var tab by remember { mutableIntStateOf(0) }
     var sel by remember { mutableIntStateOf(prefs.getInt("server", 0)) }
     var imported by remember { mutableStateOf(ConfigStore.load(prefs)) }
-    var balance by remember { mutableLongStateOf(0L) }
+    var balance by remember { mutableLongStateOf(prefs.getLong("bal", 0L)) }
     var errors by remember { mutableStateOf(listOf<String>()) }
     var busy by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -86,6 +90,7 @@ class MainActivity : ComponentActivity() {
     fun apply(j: JSONObject) {
       if (j.optInt("http") != 200) return
       balance = maxOf(0L, j.optLong("expires_at") - j.optLong("server_time")) + j.optLong("balance_ms")
+      prefs.edit().putLong("bal", balance).apply()
     }
     fun msg(j: JSONObject): String = when (j.optInt("http")) {
       0 -> "Cannot reach the server. Check your internet."
@@ -100,7 +105,7 @@ class MainActivity : ComponentActivity() {
       val txt = Api.getConfig()
       if (txt != null) { try { Remote.parse(txt); prefs.edit().putString("cfg", txt).apply() } catch (e: Exception) {} }
       val j = Api.post("/api/status", body())
-      if (j.optInt("http") == 200) apply(j) else errors = listOf(msg(j))
+      if (j.optInt("http") == 200) apply(j) else if (j.optInt("http") != 0) errors = listOf(msg(j))
     }
     LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
     LaunchedEffect(connected) {
@@ -208,7 +213,7 @@ class MainActivity : ComponentActivity() {
 
     Scaffold(containerColor = Color.Transparent, bottomBar = {
       NavigationBar(containerColor = C.card) {
-        listOf("Home" to Icons.Filled.Home, "Configs" to Icons.Filled.Dns, "Logs" to Icons.Filled.Description, "Settings" to Icons.Filled.Settings)
+        listOf("Home" to Icons.Filled.Home, "Configs" to Icons.Filled.Dns, "Community" to Icons.Filled.Groups, "Logs" to Icons.Filled.Description, "Settings" to Icons.Filled.Settings)
           .forEachIndexed { i, (label, icon) ->
             NavigationBarItem(tab == i, { tab = i }, { Icon(icon, null) }, label = { Text(label) },
               colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, indicatorColor = C.accent,
@@ -231,8 +236,9 @@ class MainActivity : ComponentActivity() {
               else if (server.locked) Toast.makeText(this@MainActivity, "This config is locked and cannot be exported.", Toast.LENGTH_SHORT).show()
               else showExport = true
             })
-          2 -> LogScreen()
-          else -> SettingsScreen(ThemeState.mode, { ThemeState.mode = it; prefs.edit().putInt("theme", it).apply() }, did)
+          2 -> CommunityScreen()
+          3 -> LogScreen()
+          else -> SettingsHub(prefs, ThemeState.mode, { ThemeState.mode = it; prefs.edit().putInt("theme", it).apply() }, did.take(12).uppercase())
         }
       }
     }

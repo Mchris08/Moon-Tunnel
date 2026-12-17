@@ -77,7 +77,7 @@ object Relay {
     return s.trimEnd('\r', '\n') + "\r\n\r\n"
   }
 
-  private fun tlsWrap(raw: Socket, sni: String): Socket {
+  fun tlsWrap(raw: Socket, sni: String): Socket {
     val tm = object : X509TrustManager {
       override fun checkClientTrusted(c: Array<X509Certificate>?, a: String?) {}
       override fun checkServerTrusted(c: Array<X509Certificate>?, a: String?) {}
