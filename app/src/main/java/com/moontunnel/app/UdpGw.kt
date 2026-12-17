@@ -152,14 +152,18 @@ object UdpGw {
 
   private fun send(pkt: ByteArray) {
     synchronized(lock2) {
-      var g = gw
-      if (g == null || g.isClosed) {
-        g = try { openGw() } catch (e: Exception) { err(e.javaClass.simpleName + " " + (e.message ?: "")); return }
+      val cur = gw
+      val g: Socket
+      if (cur == null || cur.isClosed) {
+        try { g = openGw() } catch (e: Exception) { err(e.javaClass.simpleName + " " + (e.message ?: "")); return }
         gw = g
+      } else {
+        g = cur
       }
       try {
-        g.getOutputStream().write(pkt)
-        g.getOutputStream().flush()
+        val os = g.getOutputStream()
+        os.write(pkt)
+        os.flush()
       } catch (e: Exception) {
         try { g.close() } catch (x: Exception) {}
         gw = null
