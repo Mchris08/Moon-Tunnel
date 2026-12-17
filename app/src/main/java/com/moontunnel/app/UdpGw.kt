@@ -22,6 +22,7 @@ object UdpGw {
   private val seen = HashMap<Int, Long>()
   private var next = 1
   private var lastErr = 0L
+  @Volatile private var lastSend = 0L
   private val conns = java.util.Collections.synchronizedSet(HashSet<Socket>())
 
   fun start(boxSocksPort: Int, udpgwPort: Int): Int {
@@ -46,6 +47,12 @@ object UdpGw {
       while (running) {
         try { Thread.sleep(30000) } catch (e: Exception) {}
         sweep()
+      }
+    }.start()
+    Thread {
+      while (running) {
+        try { Thread.sleep(8000) } catch (e: Exception) {}
+        if (running && System.currentTimeMillis() - lastSend > 8000L) send(byteArrayOf(3, 0, 1, 0, 0), true)
       }
     }.start()
     return c.localPort
@@ -151,9 +158,11 @@ object UdpGw {
     return s
   }
 
-  private fun send(pkt: ByteArray) {
+  private fun send(pkt: ByteArray, keep: Boolean = false) {
     synchronized(lock2) {
       val cur = gw
+      if (keep && (cur == null || cur.isClosed)) return
+      if (!keep) lastSend = System.currentTimeMillis()
       val g: Socket
       if (cur == null || cur.isClosed) {
         try { g = openGw() } catch (e: Exception) { err(e.javaClass.simpleName + " " + (e.message ?: "")); return }

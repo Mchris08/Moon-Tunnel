@@ -209,7 +209,11 @@ class MainActivity : ComponentActivity() {
       if (editIdx >= 0) ConfigStore.replace(prefs, editIdx, j) else ConfigStore.add(prefs, j)
       imported = ConfigStore.load(prefs); editIdx = -2
     }, { editIdx = -2 })
-    if (showExport) ExportDialog(server, { showExport = false }) { text, nm -> saveText = text; saver.launch(nm + ".mtc") }
+    if (showExport) ExportDialog(server, { showExport = false }) { text, nm ->
+        val p = FileSave.saveMtc(this@MainActivity, nm + ".mtc", text)
+        if (p != null) android.widget.Toast.makeText(this@MainActivity, "Saved to " + p, android.widget.Toast.LENGTH_LONG).show()
+        else { saveText = text; saver.launch(nm + ".mtc") }
+      }
 
     Scaffold(containerColor = Color.Transparent, bottomBar = {
       NavigationBar(containerColor = C.card) {
