@@ -146,7 +146,8 @@ object UdpGw {
     if (r[1].toInt() != 0) throw IOException("udpgw port unreachable (code " + r[1] + ")")
     s.soTimeout = 0
     AppLog.add("udpgw connected")
-    Thread { readLoop(s) }.start()
+    val t0 = System.currentTimeMillis()
+    Thread { readLoop(s, t0) }.start()
     return s
   }
 
@@ -197,7 +198,9 @@ object UdpGw {
     }
   }
 
-  private fun readLoop(g: Socket) {
+  private fun readLoop(g: Socket, t0: Long) {
+    var got = 0
+    var why = "closed"
     try {
       val i = g.getInputStream()
       val hdr = ByteArray(2)
@@ -207,6 +210,7 @@ object UdpGw {
         val b = ByteArray(len)
         readFully(i, b)
         if (len < 9) continue
+        got++
         val flags = b[0].toInt() and 255
         if ((flags and 1) != 0 || (flags and 8) != 0) continue
         val id = (b[1].toInt() and 255) or ((b[2].toInt() and 255) shl 8)
@@ -219,7 +223,9 @@ object UdpGw {
         try { udp?.send(DatagramPacket(out, out.size, client)) } catch (e: Exception) {}
       }
     } catch (e: Exception) {
+      why = e.javaClass.simpleName + " " + (e.message ?: "")
     } finally {
+      err("server closed after " + (System.currentTimeMillis() - t0) + "ms, replies=" + got + " (" + why + ")")
       try { g.close() } catch (e: Exception) {}
       synchronized(lock2) { if (gw === g) gw = null }
     }
