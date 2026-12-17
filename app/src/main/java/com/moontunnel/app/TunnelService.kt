@@ -86,5 +86,13 @@ class TunnelService : VpnService() {
     return Notification.Builder(this, ch).setContentTitle("Moon Tunnel")
       .setSmallIcon(android.R.drawable.ic_lock_lock).build()
   }
-  override fun onRevoke() = shutdown()
+  override fun onRevoke() { AppLog.add("another VPN took over"); shutdown() }
+
+  override fun onDestroy() {
+    if (VpnState.connected.value || VpnState.connecting.value) Thread { try { Engine.stop() } catch (e: Throwable) {} }.start()
+    VpnState.connected.value = false
+    VpnState.connecting.value = false
+    VpnState.expiry.longValue = 0L
+    super.onDestroy()
+  }
 }

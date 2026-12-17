@@ -47,8 +47,11 @@ private class IfIt(private val l: List<io.nekohasekai.libbox.NetworkInterface>) 
 private class AndroidPlatform(private val svc: TunnelService) : PlatformInterface {
   private val cm = svc.getSystemService(ConnectivityManager::class.java)
   private var cb: ConnectivityManager.NetworkCallback? = null
+  private var tunPfd: android.os.ParcelFileDescriptor? = null
 
   fun shutdown() {
+    try { tunPfd?.close() } catch (e: Throwable) {}
+    tunPfd = null
     try { cb?.let { cm.unregisterNetworkCallback(it) } } catch (e: Throwable) {}
     cb = null
   }
@@ -166,7 +169,8 @@ private class AndroidPlatform(private val svc: TunnelService) : PlatformInterfac
     AppLog.add("tun: mtu=" + t.getMTU() + " v6=" + has6 + " autoRoute=" + t.getAutoRoute())
     val pfd = b.establish() ?: throw IllegalStateException("VPN permission not granted")
     AppLog.add("tun established")
-    return pfd.detachFd()
+    tunPfd = pfd
+    return pfd.dup().detachFd()
   }
 
   override fun autoDetectInterfaceControl(fd: Int) { if (!svc.protect(fd)) AppLog.add("protect failed fd=" + fd) }
@@ -226,6 +230,14 @@ object Engine {
         val rp = Relay.start(svc, cfg, mt)
         cfg = cfg.copy(host = "127.0.0.1", port = rp)
       }
+    }
+    if (cfg.host.isNotBlank() && !cfg.host.contains(":") && !cfg.host.all { it.isDigit() || it == '.' }) {
+      val net = Relay.underlying(svc)
+      val all = try { if (net != null) net.getAllByName(cfg.host).toList() else InetAddress.getAllByName(cfg.host).toList() } catch (e: Exception) { emptyList<InetAddress>() }
+      val ip = (all.firstOrNull { it is java.net.Inet4Address } ?: all.firstOrNull())?.hostAddress
+      if (ip == null) throw IllegalStateException("Cannot resolve " + cfg.host + ". Check your internet.")
+      AppLog.add("resolved " + cfg.host + " -> " + ip)
+      cfg = cfg.copy(host = ip, sni = if (cfg.sni.isBlank()) cfg.host else cfg.sni)
     }
     if (!setupDone) {
       val o = SetupOptions()

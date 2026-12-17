@@ -35,8 +35,6 @@ object Guard {
       val gp = try { android.provider.Settings.Global.getString(ctx.contentResolver, "http_proxy") } catch (e: Exception) { null }
       if (hp != null || (!gp.isNullOrBlank() && gp != ":0")) errors += "Anti-sniffing: a proxy is set on this device. Remove it and try again."
     }
-    if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true)
-      errors += "Another VPN is active. Turn it off first."
     if (cfg.mobileDataOnly && caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) != true)
       errors += "This config works on mobile data only. Turn off Wi-Fi."
     val rooted = isRooted()

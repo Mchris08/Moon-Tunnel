@@ -52,7 +52,7 @@ object Relay {
     conns.clear()
   }
 
-  private fun underlying(svc: VpnService): Network? {
+  fun underlying(svc: VpnService): Network? {
     val cm = svc.getSystemService(ConnectivityManager::class.java)
     var best: Network? = null
     var score = -1
