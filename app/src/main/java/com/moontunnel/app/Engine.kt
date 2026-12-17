@@ -239,6 +239,15 @@ object Engine {
       AppLog.add("resolved " + cfg.host + " -> " + ip)
       cfg = cfg.copy(host = ip, sni = if (cfg.sni.isBlank()) cfg.host else cfg.sni)
     }
+    Opts.gwActive = false
+    if (cfg.protocol.equals("ssh", true) && Opts.udpgw > 0) {
+      val q = java.net.ServerSocket(0).use { it.localPort }
+      val p = UdpGw.start(q, Opts.udpgw)
+      Opts.gwIn = q
+      Opts.gwOut = p
+      Opts.gwActive = true
+      AppLog.add("udpgw on, server port " + Opts.udpgw)
+    }
     if (!setupDone) {
       val o = SetupOptions()
       val work = File(svc.filesDir, "work"); work.mkdirs()
@@ -270,6 +279,7 @@ object Engine {
   private fun stopLocked() {
     AppLog.add("engine stop")
     try { Relay.stop() } catch (e: Throwable) {}
+    try { UdpGw.stop() } catch (e: Throwable) {}
     try { server?.closeService() } catch (e: Throwable) { Log.e("MoonEngine", "closeService", e) }
     try { server?.close() } catch (e: Throwable) { Log.e("MoonEngine", "close", e) }
     server = null

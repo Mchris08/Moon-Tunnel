@@ -30,6 +30,7 @@ class TunnelService : VpnService() {
         VpnState.expiry.longValue = expiry
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed({ shutdown() }, ms)
+        tick()
       }
       return START_NOT_STICKY
     }
@@ -38,7 +39,7 @@ class TunnelService : VpnService() {
       i.getStringExtra("sni") ?: "", i.getStringExtra("payload") ?: "",
       dns = i.getStringExtra("dns") ?: "1.1.1.1", extra = i.getStringExtra("extra") ?: "")
     if (ms <= 0) { shutdown(); return START_NOT_STICKY }
-    startForeground(1, notif())
+    startForeground(1, notif("Connecting..."))
     VpnState.error.value = ""
     VpnState.connecting.value = true
     val my = ++gen
@@ -52,6 +53,7 @@ class TunnelService : VpnService() {
           VpnState.expiry.longValue = expiry
           VpnState.connected.value = true
           handler.postDelayed({ shutdown() }, ms)
+          tick()
         }
       } catch (e: Throwable) {
         Log.e("MoonTunnel", "engine start failed", e)
@@ -79,13 +81,28 @@ class TunnelService : VpnService() {
     stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
   }
 
-  private fun notif(): Notification {
+  private fun notif(text: String): Notification {
     val ch = "moon"
     getSystemService(NotificationManager::class.java)
       .createNotificationChannel(NotificationChannel(ch, "Moon Tunnel", NotificationManager.IMPORTANCE_LOW))
-    return Notification.Builder(this, ch).setContentTitle("Moon Tunnel")
-      .setSmallIcon(android.R.drawable.ic_lock_lock).build()
+    val stop = PendingIntent.getService(this, 1, Intent(this, TunnelService::class.java).setAction("STOP"),
+      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    val open = PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+    val act = Notification.Action.Builder(
+      android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel), "Disconnect", stop).build()
+    return Notification.Builder(this, ch).setContentTitle("Moon Tunnel").setContentText(text)
+      .setSmallIcon(android.R.drawable.ic_lock_lock).setContentIntent(open).addAction(act).setOngoing(true).build()
   }
+
+  private fun tick() {
+    val left = VpnState.expiry.longValue - System.currentTimeMillis()
+    if (!VpnState.connected.value || left <= 0) return
+    val h = left / 3600000L
+    val m = (left / 60000L) % 60L
+    getSystemService(NotificationManager::class.java).notify(1, notif("Connected - " + h + "h " + m + "m left"))
+    handler.postDelayed({ tick() }, 30000)
+  }
+
   override fun onRevoke() { AppLog.add("another VPN took over"); shutdown() }
 
   override fun onDestroy() {

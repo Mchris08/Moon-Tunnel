@@ -36,7 +36,12 @@ object Opts {
   @Volatile var mtu = 0
   @Volatile var bypassLan = false
   @Volatile var dns = ""
+  @Volatile var udpgw = 0
+  @Volatile var gwActive = false
+  @Volatile var gwIn = 0
+  @Volatile var gwOut = 0
   fun load(p: SharedPreferences) {
+    udpgw = if (p.getBoolean("opt_udpgw", false)) p.getInt("opt_udpgw_port", 7300) else 0
     mtu = p.getInt("opt_mtu", 0)
     bypassLan = p.getBoolean("opt_lan", false)
     dns = p.getString("opt_dns", "") ?: ""
@@ -85,6 +90,8 @@ fun SettingsHub(prefs: SharedPreferences, themeMode: Int, onTheme: (Int) -> Unit
   var mtu by remember { mutableIntStateOf(prefs.getInt("opt_mtu", 0)) }
   var lan by remember { mutableStateOf(prefs.getBoolean("opt_lan", false)) }
   var splitMode by remember { mutableIntStateOf(prefs.getInt("split_mode", 0)) }
+  var gw by remember { mutableStateOf(prefs.getBoolean("opt_udpgw", false)) }
+  var gwPort by remember { mutableStateOf(prefs.getInt("opt_udpgw_port", 7300).toString()) }
 
   if (dialog == 1) SplitDialog(prefs) { dialog = 0; splitMode = prefs.getInt("split_mode", 0) }
   if (dialog == 2) IpHunterDialog { dialog = 0 }
@@ -126,6 +133,9 @@ fun SettingsHub(prefs: SharedPreferences, themeMode: Int, onTheme: (Int) -> Unit
         Text("Applied the next time you connect.", color = C.sub, fontSize = 12.sp)
         Spacer(Modifier.height(10.dp))
         MenuRow(Icons.Filled.CallSplit, "Split tunneling", splitText) { dialog = 1 }
+        MenuRow(Icons.Filled.Lock, "Kill switch (Always-on VPN)", "Open Android VPN settings, tap the gear next to Moon Tunnel, then turn on Always-on VPN and Block connections without VPN") {
+          try { ctx.startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS)) } catch (e: Exception) {}
+        }
         Text("DNS server", Modifier.padding(top = 8.dp))
         Row(Modifier.horizontalScroll(rememberScrollState())) {
           listOf("Config default" to "", "Cloudflare" to "1.1.1.1", "Google" to "8.8.8.8", "Quad9" to "9.9.9.9").forEach { (l, v) ->
@@ -148,6 +158,18 @@ fun SettingsHub(prefs: SharedPreferences, themeMode: Int, onTheme: (Int) -> Unit
           Switch(lan, { lan = it; prefs.edit().putBoolean("opt_lan", it).apply() },
             colors = SwitchDefaults.colors(checkedTrackColor = C.accent))
         }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+          Column(Modifier.weight(1f)) {
+            Text("UDP over SSH (UDPGW)")
+            Text("For calls and games on SSH configs. Your SSH server must run badvpn-udpgw on the port below.", color = C.sub, fontSize = 12.sp)
+          }
+          Switch(gw, { gw = it; prefs.edit().putBoolean("opt_udpgw", it).apply() },
+            colors = SwitchDefaults.colors(checkedTrackColor = C.accent))
+        }
+        if (gw) OutlinedTextField(gwPort, { v ->
+          gwPort = v.filter { ch -> ch.isDigit() }.take(5)
+          prefs.edit().putInt("opt_udpgw_port", gwPort.toIntOrNull() ?: 7300).apply()
+        }, label = { Text("UDPGW port") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
       }
     }
     item {
