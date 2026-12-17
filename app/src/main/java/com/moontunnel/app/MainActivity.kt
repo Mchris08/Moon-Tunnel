@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
     var editIdx by remember { mutableIntStateOf(-2) }
     var showExport by remember { mutableStateOf(false) }
     var saveText by remember { mutableStateOf("") }
+    var needVerify by remember { mutableStateOf(false) }
     val connected = VpnState.connected.value
     val all = Remote.servers.toList() + imported
     val server = all.getOrNull(sel) ?: all.firstOrNull() ?: Config("Loading...", "", "", 443)
@@ -112,6 +113,36 @@ class MainActivity : ComponentActivity() {
       if (!connected && wasConnected) { val j = Api.post("/api/disconnect", body()); apply(j) }
       wasConnected = connected
     }
+    LaunchedEffect(connected) {
+      if (connected && needVerify) {
+        var tries = 0
+        while (VpnState.connected.value && needVerify) {
+          val j = Api.post("/api/connect", body())
+          val h = j.optInt("http")
+          if (h == 200) {
+            apply(j)
+            needVerify = false
+            val exp = System.currentTimeMillis() + (j.optLong("expires_at") - j.optLong("server_time"))
+            startService(Intent(this@MainActivity, TunnelService::class.java).setAction("EXTEND").putExtra("expiry", exp))
+            AppLog.add("time verified through the tunnel")
+          } else if (h != 0) {
+            needVerify = false
+            errors = listOf(msg(j))
+            AppLog.add("verify refused: " + h)
+            startService(Intent(this@MainActivity, TunnelService::class.java).setAction("STOP"))
+          } else {
+            tries++
+            if (tries >= 6) {
+              needVerify = false
+              errors = listOf("Could not verify your time through the tunnel. Disconnected.")
+              AppLog.add("verify failed - no server reply")
+              startService(Intent(this@MainActivity, TunnelService::class.java).setAction("STOP"))
+            } else delay(10000)
+          }
+        }
+      }
+      if (!connected) needVerify = false
+    }
     val remaining = if (connected) maxOf(0L, VpnState.expiry.longValue - now) else balance
 
     fun toggle() {
@@ -133,6 +164,18 @@ class MainActivity : ComponentActivity() {
           if (j.optInt("http") == 200) {
             apply(j)
             val exp = System.currentTimeMillis() + (j.optLong("expires_at") - j.optLong("server_time"))
+            val i = Intent(this@MainActivity, TunnelService::class.java)
+              .putExtra("expiry", exp).putExtra("name", cfg.name).putExtra("protocol", cfg.protocol)
+              .putExtra("host", cfg.host).putExtra("port", cfg.port)
+              .putExtra("sni", cfg.sni).putExtra("payload", cfg.payload)
+              .putExtra("extra", cfg.extra).putExtra("dns", cfg.dns)
+            pendingVpn = i
+            val p = VpnService.prepare(this@MainActivity)
+            if (p != null) vpnPerm.launch(p) else startForegroundService(i)
+          } else if (j.optInt("http") == 0 && balance > 0L) {
+            AppLog.add("server unreachable - starting with saved time, will verify through the tunnel")
+            needVerify = true
+            val exp = System.currentTimeMillis() + balance
             val i = Intent(this@MainActivity, TunnelService::class.java)
               .putExtra("expiry", exp).putExtra("name", cfg.name).putExtra("protocol", cfg.protocol)
               .putExtra("host", cfg.host).putExtra("port", cfg.port)
