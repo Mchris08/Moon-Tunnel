@@ -25,6 +25,16 @@ jobs:
           ls -la libbox-art
           mkdir -p app/libs
           cp "$(ls libbox-art/*.aar | grep -v legacy | head -1)" app/libs/libbox.aar
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Build dnstt client
+        run: |
+          git clone --depth 1 https://www.bamsoftware.com/git/dnstt.git
+          cd dnstt/dnstt-client
+          mkdir -p ../../app/src/main/jniLibs/arm64-v8a ../../app/src/main/jniLibs/armeabi-v7a
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags "-s -w" -o ../../app/src/main/jniLibs/arm64-v8a/libdnstt.so .
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -ldflags "-s -w" -o ../../app/src/main/jniLibs/armeabi-v7a/libdnstt.so .
       - name: Print more libbox API
         run: |
           mkdir -p x && unzip -q -o app/libs/libbox.aar classes.jar -d x

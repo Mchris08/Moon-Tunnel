@@ -225,8 +225,8 @@ object Engine {
     if (cfg.protocol.equals("ssh", true)) {
       val mt = try { JSONObject(cfg.extra).optJSONObject("mt") ?: JSONObject() } catch (e: Exception) { JSONObject() }
       val from = mt.optString("from", "none")
-      if (from == "dnstt") throw IllegalStateException("DNSTT is not built yet.")
-      if (from != "none") {
+      if (from == "dnstt") { val dp = Dnstt.start(svc, mt); cfg = cfg.copy(host = "127.0.0.1", port = dp) }
+      if (from != "none" && from != "dnstt") {
         val rp = Relay.start(svc, cfg, mt)
         cfg = cfg.copy(host = "127.0.0.1", port = rp)
       }
@@ -279,6 +279,7 @@ object Engine {
   private fun stopLocked() {
     AppLog.add("engine stop")
     try { Relay.stop() } catch (e: Throwable) {}
+    try { Dnstt.stop() } catch (e: Throwable) {}
     try { UdpGw.stop() } catch (e: Throwable) {}
     try { server?.closeService() } catch (e: Throwable) { Log.e("MoonEngine", "closeService", e) }
     try { server?.close() } catch (e: Throwable) { Log.e("MoonEngine", "close", e) }

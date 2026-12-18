@@ -1,5 +1,6 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
+    packaging { jniLibs { useLegacyPackaging = true } }
   namespace = "com.moontunnel.app"
   compileSdk = 34
   defaultConfig {

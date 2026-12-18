@@ -40,6 +40,7 @@ object SingConfig {
     if (Opts.gwActive) obs.put(JSONObject().put("type", "socks").put("tag", "udp-out").put("server", "127.0.0.1").put("server_port", Opts.gwOut).put("version", "5"))
     root.put("outbounds", obs)
     val rules = JSONArray()
+    if (Dnstt.ns.isNotBlank()) rules.put(JSONObject().put("ip_cidr", JSONArray().put(Dnstt.ns.substringBefore(":") + "/32")).put("action", "route").put("outbound", "direct"))
     if (Opts.gwActive) rules.put(JSONObject().put("inbound", "udpgw-in").put("action", "route").put("outbound", "proxy"))
     rules.put(JSONObject().put("action", "sniff"))
       .put(JSONObject().put("protocol", "dns").put("action", "hijack-dns"))
