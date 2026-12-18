@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
     fun body() = JSONObject().put("device_id", did)
     fun apply(j: JSONObject) {
       if (j.optInt("http") != 200) return
-      balance = maxOf(0L, j.optLong("expires_at") - j.optLong("server_time")) + j.optLong("balance_ms")
+      balance = maxOf(0L, j.optLong("expires_at") - j.optLong("server_time"))
       prefs.edit().putLong("bal", balance).apply()
     }
     fun msg(j: JSONObject): String = when (j.optInt("http")) {
@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
       402 -> "No time left. Tap + Time and watch an ad."
       403 -> "This device is banned."
       429 -> if (j.optString("error") == "daily_limit") "Daily ad limit reached." else "Please wait a moment before the next ad."
+      409 -> "Connect first, then add time."
       503 -> "Server maintenance. Try again later."
       else -> "Server error. Try again."
     }
@@ -159,32 +160,18 @@ class MainActivity : ComponentActivity() {
         errors = Guard.check(this@MainActivity, cfg, did)
         if (errors.isNotEmpty()) AppLog.add("blocked: " + errors.joinToString("; "))
         if (errors.isEmpty()) {
-          AppLog.add("asking server for time...")
-          val j = Api.post("/api/connect", body())
-          if (j.optInt("http") == 200) {
-            apply(j)
-            val exp = System.currentTimeMillis() + (j.optLong("expires_at") - j.optLong("server_time"))
-            val i = Intent(this@MainActivity, TunnelService::class.java)
-              .putExtra("expiry", exp).putExtra("name", cfg.name).putExtra("protocol", cfg.protocol)
-              .putExtra("host", cfg.host).putExtra("port", cfg.port)
-              .putExtra("sni", cfg.sni).putExtra("payload", cfg.payload)
-              .putExtra("extra", cfg.extra).putExtra("dns", cfg.dns)
-            pendingVpn = i
-            val p = VpnService.prepare(this@MainActivity)
-            if (p != null) vpnPerm.launch(p) else startForegroundService(i)
-          } else if (j.optInt("http") == 0 && balance > 0L) {
-            AppLog.add("server unreachable - starting with saved time, will verify through the tunnel")
-            needVerify = true
-            val exp = System.currentTimeMillis() + balance
-            val i = Intent(this@MainActivity, TunnelService::class.java)
-              .putExtra("expiry", exp).putExtra("name", cfg.name).putExtra("protocol", cfg.protocol)
-              .putExtra("host", cfg.host).putExtra("port", cfg.port)
-              .putExtra("sni", cfg.sni).putExtra("payload", cfg.payload)
-              .putExtra("extra", cfg.extra).putExtra("dns", cfg.dns)
-            pendingVpn = i
-            val p = VpnService.prepare(this@MainActivity)
-            if (p != null) vpnPerm.launch(p) else startForegroundService(i)
-          } else errors = listOf(msg(j))
+          AppLog.header(this@MainActivity)
+          AppLog.add("starting tunnel - time is verified through the tunnel")
+          needVerify = true
+          val exp = System.currentTimeMillis() + 9 * 60000L
+          val i = Intent(this@MainActivity, TunnelService::class.java)
+            .putExtra("expiry", exp).putExtra("name", cfg.name).putExtra("protocol", cfg.protocol)
+            .putExtra("host", cfg.host).putExtra("port", cfg.port)
+            .putExtra("sni", cfg.sni).putExtra("payload", cfg.payload)
+            .putExtra("extra", cfg.extra).putExtra("dns", cfg.dns)
+          pendingVpn = i
+          val p = VpnService.prepare(this@MainActivity)
+          if (p != null) vpnPerm.launch(p) else startForegroundService(i)
         }
         busy = false
       }

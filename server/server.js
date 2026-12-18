@@ -78,9 +78,8 @@ app.post('/api/connect', wrap(async (req, res) => {
   const s = await getSettings();
   if (s.maintenance) return res.status(503).json({ error: 'maintenance' });
   const now = Date.now();
-  const total = Math.max(d.expires_at, now) - now + d.balance_ms;
-  if (total <= 0) return res.status(402).json({ error: 'no_time' });
-  const r = await q(`UPDATE devices SET expires_at=$2, balance_ms=0 WHERE id=$1 RETURNING *`, [d.id, now + total]);
+  const ms = (s.free_session_minutes || 9) * 60000;
+  const r = await q(`UPDATE devices SET expires_at=$2, balance_ms=0 WHERE id=$1 RETURNING *`, [d.id, now + ms]);
   res.json(view(r.rows[0]));
 }));
 
@@ -88,8 +87,7 @@ app.post('/api/disconnect', wrap(async (req, res) => {
   const d = await device(req.body.device_id);
   if (!d) return res.status(400).json({ error: 'bad_device' });
   const now = Date.now();
-  const left = Math.max(0, d.expires_at - now) + d.balance_ms;
-  const r = await q(`UPDATE devices SET balance_ms=$2, expires_at=0 WHERE id=$1 RETURNING *`, [d.id, left]);
+  const r = await q(`UPDATE devices SET balance_ms=0, expires_at=0 WHERE id=$1 RETURNING *`, [d.id]);
   res.json(view(r.rows[0]));
 }));
 
@@ -103,11 +101,10 @@ app.post('/api/reward', wrap(async (req, res) => {
   if (last.rows[0].m && now - last.rows[0].m < s.reward_cooldown_s * 1000) return res.status(429).json({ error: 'too_fast' });
   const cnt = await q(`SELECT COUNT(*)::int AS n FROM rewards WHERE device_id=$1 AND at>$2`, [d.id, now - 86400000]);
   if (cnt.rows[0].n >= s.daily_reward_limit) return res.status(429).json({ error: 'daily_limit' });
+  if (d.expires_at <= now) return res.status(409).json({ error: 'not_connected' });
   const ms = s.reward_minutes * 60000;
   await q(`INSERT INTO rewards(device_id,at,ms) VALUES($1,$2,$3)`, [d.id, now, ms]);
-  const r = d.expires_at > now
-    ? await q(`UPDATE devices SET expires_at=expires_at+$2 WHERE id=$1 RETURNING *`, [d.id, ms])
-    : await q(`UPDATE devices SET balance_ms=balance_ms+$2 WHERE id=$1 RETURNING *`, [d.id, ms]);
+  const r = await q(`UPDATE devices SET expires_at=expires_at+$2 WHERE id=$1 RETURNING *`, [d.id, ms]);
   res.json(view(r.rows[0]));
 }));
 

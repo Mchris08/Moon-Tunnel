@@ -55,7 +55,7 @@ fun HomeScreen(connected: Boolean, busy: Boolean, remaining: Long, server: Confi
     if (Remote.maintenance.value) item {
       Text("Server maintenance in progress. Connecting is paused.", color = C.red, textAlign = TextAlign.Center)
     }
-    item {
+    if (connected) item {
       Card2 {
         Row(verticalAlignment = Alignment.CenterVertically) {
           Icon(Icons.Filled.Timer, null, tint = C.teal)

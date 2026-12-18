@@ -29,6 +29,30 @@ object AppLog {
   val lines = mutableStateListOf<String>()
   @Volatile var boxPath: String = ""
 
+  @Suppress("DEPRECATION")
+  fun header(ctx: android.content.Context) {
+    try {
+      val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+      val code = if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode else pi.versionCode.toLong()
+      var net = "Unknown"
+      var op = ""
+      try {
+        val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+        net = when {
+          caps == null -> "None"
+          caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+          caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile data"
+          else -> "Other"
+        }
+        op = ctx.getSystemService(android.telephony.TelephonyManager::class.java).networkOperatorName ?: ""
+      } catch (e: Exception) {}
+      add("Running on " + android.os.Build.MANUFACTURER.uppercase() + " " + android.os.Build.MODEL + ", Android API " + android.os.Build.VERSION.SDK_INT)
+      add("App Version: " + pi.versionName + " (Build " + code + ")")
+      add("Network: " + net + (if (op.isNotEmpty() && net == "Mobile data") " (" + op + ")" else ""))
+    } catch (e: Exception) {}
+  }
+
   fun add(s: String) {
     val t = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
     main.post { lines.add(t + " " + s); while (lines.size > 300) lines.removeAt(0) }
@@ -55,7 +79,7 @@ fun LogScreen() {
   val ctx = LocalContext.current
   var box by remember { mutableStateOf("") }
   LaunchedEffect(Unit) { while (true) { box = AppLog.readBox(); delay(2000) } }
-  val text = AppLog.lines.toList().joinToString("\n") + "\n--- sing-box ---\n" + box
+  val text = AppLog.lines.toList().joinToString("\n")
   Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Text("Logs", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
