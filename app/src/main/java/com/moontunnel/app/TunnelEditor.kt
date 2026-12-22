@@ -1,4 +1,8 @@
 package com.moontunnel.app
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -69,6 +73,7 @@ fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> 
   var proxyHost by remember { mutableStateOf(mt0.optString("proxyHost")) }
   var proxyPort by remember { mutableStateOf(mt0.optInt("proxyPort", 8080).toString()) }
   var cfgText by remember { mutableStateOf(ex0.optString("raw")) }
+  val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { r -> r.contents?.let { cfgText = it } }
   var ns by remember { mutableStateOf(mt0.optString("nameserver")) }
   var dnsDomain by remember { mutableStateOf(mt0.optString("dnsDomain")) }
   var pubkey by remember { mutableStateOf(mt0.optString("pubkey")) }
@@ -171,6 +176,7 @@ fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> 
           }
           4, 5 -> {
             if (tunnel == 5) { Fld("Username (only if the profile asks for one)", user, { user = it }); Fld("Password", pass, { pass = it }) }
+            if (tunnel == 4) Button({ scanLauncher.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Scan the WireGuard QR code").setBeepEnabled(false).setOrientationLocked(false)) }, Modifier.fillMaxWidth()) { Text("Scan QR code") }
             Fld(if (tunnel == 4) "Paste the WireGuard .conf text" else "Paste the OpenVPN .ovpn text", cfgText, { cfgText = it }, 12)
           }
           else -> {
