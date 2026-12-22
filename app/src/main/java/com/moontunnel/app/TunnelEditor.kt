@@ -18,7 +18,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.json.JSONObject
 
-private val tunnelNames = listOf("Secure Shell (SSH)", "V2Ray/Xray", "Hysteria", "Shadowsocks")
+private val tunnelNames = listOf("Secure Shell (SSH)", "V2Ray/Xray", "Hysteria", "Shadowsocks", "WireGuard", "OpenVPN")
 private val fromNames = listOf("None (Direct)", "DNS (DNSTT)", "HTTP Proxy", "HTTP (Obfs)", "TLS/SSL Proxy", "TLS/SSL (Obfs)", "TLS/SSL (stunnel)")
 private val fromKeys = listOf("none", "dnstt", "http_proxy", "http_obfs", "tls_proxy", "tls_obfs", "stunnel")
 private val ssMethods = listOf("2022-blake3-aes-128-gcm", "aes-256-gcm", "chacha20-ietf-poly1305")
@@ -55,7 +55,7 @@ fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> 
   val ex0 = remember { try { JSONObject(initial?.extra ?: "") } catch (e: Exception) { JSONObject() } }
   val mt0 = remember { ex0.optJSONObject("mt") ?: JSONObject() }
   val p0 = initial?.protocol ?: "SSH"
-  var tunnel by remember { mutableIntStateOf(when (p0.lowercase()) {
+  var tunnel by remember { mutableIntStateOf(when (p0.lowercase()) { "wireguard" -> 4; "openvpn" -> 5;
     "vless", "vmess", "trojan" -> 1; "hysteria", "hysteria2" -> 2; "shadowsocks" -> 3; else -> 0 }) }
   var from by remember { mutableIntStateOf(fromKeys.indexOf(mt0.optString("from", "none")).coerceAtLeast(0)) }
   var customPayload by remember { mutableStateOf(!initial?.payload.isNullOrBlank()) }
@@ -68,6 +68,7 @@ fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> 
   var pass by remember { mutableStateOf(ex0.optString("password")) }
   var proxyHost by remember { mutableStateOf(mt0.optString("proxyHost")) }
   var proxyPort by remember { mutableStateOf(mt0.optInt("proxyPort", 8080).toString()) }
+  var cfgText by remember { mutableStateOf(ex0.optString("raw")) }
   var ns by remember { mutableStateOf(mt0.optString("nameserver")) }
   var dnsDomain by remember { mutableStateOf(mt0.optString("dnsDomain")) }
   var pubkey by remember { mutableStateOf(mt0.optString("pubkey")) }
@@ -98,9 +99,18 @@ fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> 
         if (obfs.isNotBlank()) ex.put("obfs", JSONObject().put("type", "salamander").put("password", obfs))
         ex.put("tls", JSONObject().put("enabled", true))
       }
+      4, 5 -> {
+        try {
+          val o = if (tunnel == 4) ConfImport.wireguard(cfgText) else ConfImport.openvpn(cfgText, user.trim(), pass)
+          val hp = ConfImport.hostPort(o)
+          host = hp.first; port = hp.second.toString()
+          o.keys().forEach { ex.put(it, o.get(it)) }
+          ex.put("raw", cfgText)
+        } catch (e: Exception) { err = e.message ?: "Invalid configuration."; return }
+      }
       else -> ex.put("method", ssMethod).put("password", pass)
     }
-    val proto = when (tunnel) { 0 -> "SSH"; 1 -> v2proto; 2 -> hy; else -> "Shadowsocks" }
+    val proto = when (tunnel) { 0 -> "SSH"; 1 -> v2proto; 2 -> hy; 4 -> "WireGuard"; 5 -> "OpenVPN"; else -> "Shadowsocks" }
     val usePayload = tunnel == 0 && (customPayload || from == 3)
     onSave(JSONObject().put("name", name.trim()).put("protocol", proto).put("host", host.trim())
       .put("port", port.toIntOrNull() ?: 22).put("sni", sni.trim()).put("payload", if (usePayload) payload else "")
@@ -158,6 +168,10 @@ fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> 
             Fld("Password / auth", pass, { pass = it })
             Fld("Obfs password (optional)", obfs, { obfs = it })
             Fld("SNI", sni, { sni = it })
+          }
+          4, 5 -> {
+            if (tunnel == 5) { Fld("Username (only if the profile asks for one)", user, { user = it }); Fld("Password", pass, { pass = it }) }
+            Fld(if (tunnel == 4) "Paste the WireGuard .conf text" else "Paste the OpenVPN .ovpn text", cfgText, { cfgText = it }, 12)
           }
           else -> {
             Row(Modifier.horizontalScroll(rememberScrollState())) {
