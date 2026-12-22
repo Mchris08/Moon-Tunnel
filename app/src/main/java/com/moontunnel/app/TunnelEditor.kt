@@ -96,7 +96,7 @@ fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> 
   var err by remember { mutableStateOf("") }
 
   fun save() {
-    if (name.isBlank() || host.isBlank()) { err = "Name and host are required."; return }
+    if (name.isBlank() || (host.isBlank() && tunnel < 4)) { err = "Name and host are required."; return }
     val ex = JSONObject()
     when (tunnel) {
       0 -> {
