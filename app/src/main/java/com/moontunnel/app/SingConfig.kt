@@ -6,16 +6,18 @@ object SingConfig {
   private val types = mapOf(
     "ss" to "shadowsocks", "shadowsocks" to "shadowsocks", "vless" to "vless", "vmess" to "vmess",
     "trojan" to "trojan", "hysteria2" to "hysteria2", "hy2" to "hysteria2", "hysteria" to "hysteria",
-    "tuic" to "tuic", "wireguard" to "wireguard", "wg" to "wireguard", "ssh" to "ssh",
+    "tuic" to "tuic", "openvpn" to "openvpn-client", "wireguard" to "wireguard", "wg" to "wireguard", "ssh" to "ssh",
     "shadowtls" to "shadowtls", "anytls" to "anytls", "socks" to "socks", "http" to "http")
 
   fun outbound(c: Config): JSONObject {
     val ob = if (c.extra.isNotBlank()) JSONObject(c.extra) else JSONObject()
     ob.remove("mt")
+    ob.remove("raw")
     val type = ob.optString("type").ifEmpty { types[c.protocol.lowercase()] ?: c.protocol.lowercase() }
     ob.put("type", type).put("tag", "proxy")
-    if (!ob.has("server") && c.host.isNotBlank()) ob.put("server", c.host)
-    if (!ob.has("server_port") && c.port > 0) ob.put("server_port", c.port)
+    val ep = type == "wireguard" || type == "openvpn-client"
+    if (!ep && !ob.has("server") && c.host.isNotBlank()) ob.put("server", c.host)
+    if (!ep && !ob.has("server_port") && c.port > 0) ob.put("server_port", c.port)
     val tls = ob.optJSONObject("tls")
     if (tls != null && c.sni.isNotBlank() && !tls.has("server_name")) tls.put("server_name", c.sni)
     return ob
@@ -36,7 +38,11 @@ object SingConfig {
     val inb = JSONArray().put(tun)
     if (Opts.gwActive) inb.put(JSONObject().put("type", "socks").put("tag", "udpgw-in").put("listen", "127.0.0.1").put("listen_port", Opts.gwIn))
     root.put("inbounds", inb)
-    val obs = JSONArray().put(outbound(c)).put(JSONObject().put("type", "direct").put("tag", "direct"))
+    val main = outbound(c)
+    val obs = JSONArray()
+    if (main.optString("type") == "wireguard" || main.optString("type") == "openvpn-client") root.put("endpoints", JSONArray().put(main))
+    else obs.put(main)
+    obs.put(JSONObject().put("type", "direct").put("tag", "direct"))
     if (Opts.gwActive) obs.put(JSONObject().put("type", "socks").put("tag", "udp-out").put("server", "127.0.0.1").put("server_port", Opts.gwOut).put("version", "5"))
     root.put("outbounds", obs)
     val rules = JSONArray()
