@@ -220,6 +220,7 @@ object Engine {
     stopLocked()
     var cfg = cfg0
     AppLog.add("start " + cfg.protocol + " " + cfg.host + ":" + cfg.port)
+    try { AppLog.add("sing-box " + Libbox.version()) } catch (e: Throwable) {}
     Opts.load(svc.getSharedPreferences("moon", 0))
     if (Opts.dns.isNotBlank()) { cfg = cfg.copy(dns = Opts.dns.trim()); AppLog.add("dns override " + cfg.dns) }
     if (cfg.protocol.equals("ssh", true)) {
