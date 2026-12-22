@@ -73,8 +73,33 @@ object Relay {
     val hp = cfg.host + ":" + cfg.port
     s = s.replace("[crlf]", "\r\n").replace("[cr]", "\r").replace("[lf]", "\n")
       .replace("[host_port]", hp).replace("[host]", cfg.host).replace("[port]", cfg.port.toString())
-      .replace("[protocol]", "HTTP/1.1").replace("[ua]", "Mozilla/5.0").replace("[split]", "")
+      .replace("[protocol]", "HTTP/1.1").replace("[ua]", "Mozilla/5.0").replace("[lfcr]", "\n\r").replace("[netData]", "CONNECT " + hp + " HTTP/1.1").replace("[raw]", "CONNECT " + hp + " HTTP/1.1").replace("[real_raw]", "CONNECT " + hp + " HTTP/1.1\r\n\r\n")
     return s.trimEnd('\r', '\n') + "\r\n\r\n"
+  }
+
+  private fun sendPayload(out: java.io.OutputStream, pin: PushbackInputStream, cfg: Config) {
+    val rx = Regex("\\[(split|delay_split|instant_split)\\]")
+    val parts = rx.split(cfg.payload)
+    val delays = rx.findAll(cfg.payload).map { if (it.groupValues[1] == "instant_split") 0L else 300L }.toList()
+    for (i in parts.indices) {
+      if (parts[i].isBlank()) continue
+      out.write(fmt(parts[i], cfg).toByteArray()); out.flush()
+      if (i < parts.size - 1 && delays[i] > 0) Thread.sleep(delays[i])
+    }
+    repeat(parts.count { it.isNotBlank() } - 1) { skipReply(pin) }
+  }
+
+  private fun skipReply(p: PushbackInputStream) {
+    val sb = StringBuilder()
+    while (!sb.endsWith("\r\n\r\n") && sb.length < 16384) {
+      val b = p.read()
+      if (b < 0) throw IOException("closed by server")
+      sb.append(b.toChar())
+    }
+    AppLog.add("reply (split part): " + sb.lineSequence().first())
+    var n = Regex("(?i)content-length:\\s*(\\d+)").find(sb)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+    if (n > 1000000L) n = 1000000L
+    while (n > 0) { if (p.read() < 0) break; n-- }
   }
 
   fun tlsWrap(raw: Socket, sni: String): Socket {
@@ -155,11 +180,10 @@ object Relay {
       val hp = cfg.host + ":" + cfg.port
       val custom = mt.optBoolean("customPayload") && cfg.payload.isNotBlank()
       if (viaProxy) {
-        val req = if (custom) fmt(cfg.payload, cfg) else "CONNECT " + hp + " HTTP/1.1\r\nHost: " + hp + "\r\n\r\n"
-        out.write(req.toByteArray()); out.flush()
+        if (custom) sendPayload(out, pin, cfg) else { out.write(("CONNECT " + hp + " HTTP/1.1\r\nHost: " + hp + "\r\n\r\n").toByteArray()); out.flush() }
         readHead(pin)
       } else if ((mode == "http_obfs" || mode == "tls_obfs") && custom) {
-        out.write(fmt(cfg.payload, cfg).toByteArray()); out.flush()
+        sendPayload(out, pin, cfg)
         readHead(pin)
       }
       s.soTimeout = 0
