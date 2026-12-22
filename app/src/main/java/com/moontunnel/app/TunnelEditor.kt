@@ -74,6 +74,7 @@ fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> 
   var proxyPort by remember { mutableStateOf(mt0.optInt("proxyPort", 8080).toString()) }
   var cfgText by remember { mutableStateOf(ex0.optString("raw")) }
   val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { r -> r.contents?.let { cfgText = it } }
+  var showGen by remember { mutableStateOf(false) }
   var ns by remember { mutableStateOf(mt0.optString("nameserver")) }
   var dnsDomain by remember { mutableStateOf(mt0.optString("dnsDomain")) }
   var pubkey by remember { mutableStateOf(mt0.optString("pubkey")) }
@@ -159,7 +160,11 @@ fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> 
             if (from == 2 || from == 4) { Fld("Proxy host", proxyHost, { proxyHost = it }); Fld("Proxy port", proxyPort, { proxyPort = it }) }
             if (from == 4 || from == 5 || from == 6) Fld("SNI", sni, { sni = it })
             if (from == 1) { Fld("DNS name server (IP)", ns, { ns = it }); Fld("DNSTT domain", dnsDomain, { dnsDomain = it }); Fld("DNSTT public key", pubkey, { pubkey = it }) }
-            if (customPayload || from == 3) Fld("Payload (use [host] [port] [crlf])", payload, { payload = it }, 4)
+            if (customPayload || from == 3) {
+              Fld("Payload (use [host] [port] [crlf])", payload, { payload = it }, 4)
+              Button({ showGen = true }, Modifier.fillMaxWidth()) { Text("Generate payload") }
+            }
+            if (showGen) PayloadGenDialog({ payload = it; customPayload = true; showGen = false }, { showGen = false })
           }
           1 -> {
             Row(Modifier.horizontalScroll(rememberScrollState())) {
