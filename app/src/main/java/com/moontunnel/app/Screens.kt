@@ -70,6 +70,7 @@ fun HomeScreen(connected: Boolean, busy: Boolean, remaining: Long, server: Confi
         }
       }
     }
+    if (connected) item { SpeedCard() }
     item {
       Box(Modifier.padding(vertical = 12.dp).size(230.dp), Alignment.Center) {
         if (connected) Box(Modifier.size(200.dp).scale(pulse).background(c1.copy(alpha = 0.15f), CircleShape))
