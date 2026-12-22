@@ -80,6 +80,7 @@ fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> 
   var proxyHost by remember { mutableStateOf(mt0.optString("proxyHost")) }
   var proxyPort by remember { mutableStateOf(mt0.optInt("proxyPort", 8080).toString()) }
   var cfgText by remember { mutableStateOf(ex0.optString("raw")) }
+  var err by remember { mutableStateOf("") }
   var scanned by remember { mutableStateOf<String?>(null) }
   val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { r -> r.contents?.let { scanned = it } }
   val qrCtx = LocalContext.current
@@ -93,7 +94,6 @@ fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> 
   var hy by remember { mutableStateOf(if (tunnel == 2) p0 else "Hysteria2") }
   var obfs by remember { mutableStateOf(ex0.optJSONObject("obfs")?.optString("password") ?: "") }
   var ssMethod by remember { mutableStateOf(ex0.optString("method", ssMethods[0])) }
-  var err by remember { mutableStateOf("") }
 
   fun save() {
     if (name.isBlank() || host.isBlank()) { err = "Name and host are required."; return }
