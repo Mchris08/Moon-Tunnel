@@ -73,7 +73,7 @@ object AppLog {
         val n = minOf(r.length(), 20000L).toInt()
         r.seek(r.length() - n)
         val b = ByteArray(n); r.readFully(b)
-        String(b).lines().takeLast(150).joinToString("\n")
+        String(b).lines().filter { l -> listOf("endpoint is not ready yet","failed to search process","pre-match","hijack-dns","inbound DNS packet","dns: exchange","sniffed packet","router: match","inbound connection","outbound connection to 1.1.1.1").none { l.contains(it) } }.takeLast(150).joinToString("\n")
       }
     } catch (e: Exception) { "" }
   }
