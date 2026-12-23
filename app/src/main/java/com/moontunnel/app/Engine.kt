@@ -235,7 +235,15 @@ object Engine {
     if (cfg.host.isNotBlank() && !cfg.host.contains(":") && !cfg.host.all { it.isDigit() || it == '.' }) {
       val net = Relay.underlying(svc)
       val all = try { if (net != null) net.getAllByName(cfg.host).toList() else InetAddress.getAllByName(cfg.host).toList() } catch (e: Exception) { emptyList<InetAddress>() }
-      val ip = (all.firstOrNull { it is java.net.Inet4Address } ?: all.firstOrNull())?.hostAddress
+      var ip = (all.firstOrNull { it is java.net.Inet4Address } ?: all.firstOrNull())?.hostAddress
+      var rn = 0
+      while (ip == null && rn < 3) {
+        rn++
+        AppLog.add("resolve retry " + rn)
+        try { Thread.sleep(1500) } catch (e: Exception) {}
+        val a2 = try { if (net != null) net.getAllByName(cfg.host).toList() else InetAddress.getAllByName(cfg.host).toList() } catch (e: Exception) { emptyList<InetAddress>() }
+        ip = (a2.firstOrNull { it is java.net.Inet4Address } ?: a2.firstOrNull())?.hostAddress
+      }
       if (ip == null) throw IllegalStateException("Cannot resolve " + cfg.host + ". Check your internet.")
       AppLog.add("resolved " + cfg.host + " -> " + ip)
       cfg = cfg.copy(host = ip, sni = if (cfg.sni.isBlank()) cfg.host else cfg.sni)
