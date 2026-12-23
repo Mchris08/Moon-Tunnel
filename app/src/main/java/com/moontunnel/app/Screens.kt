@@ -93,6 +93,7 @@ fun HomeScreen(connected: Boolean, busy: Boolean, remaining: Long, server: Confi
           Spacer(Modifier.width(12.dp))
           Column(Modifier.weight(1f)) {
             Text(server.name, fontWeight = FontWeight.SemiBold)
+            if (server.message.isNotBlank()) Text(server.message, color = C.accent, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
             Text(server.protocol, color = C.sub, fontSize = 13.sp)
           }
           Icon(Icons.Filled.ChevronRight, null, tint = C.sub)

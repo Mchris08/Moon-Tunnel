@@ -6,4 +6,4 @@ data class Config(
   val extra: String = "", val blockRoot: Boolean = false,
   val blockSniffers: Boolean = true, val blockVpn: Boolean = true,
   val expires: Long = 0L, val hideDetails: Boolean = false, val imported: Boolean = false,
-  val locked: Boolean = false, val hwid: String = "")
+  val locked: Boolean = false, val hwid: String = "", val message: String = "")

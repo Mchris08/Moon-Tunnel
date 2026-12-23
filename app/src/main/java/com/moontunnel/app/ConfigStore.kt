@@ -16,7 +16,7 @@ object ConfigStore {
       extra = j.optString("extra"), blockRoot = rp == "block",
       blockSniffers = j.optBoolean("blockSniffers", true), blockVpn = j.optBoolean("blockVpn", false),
       expires = j.optLong("expires", 0L), hideDetails = j.optBoolean("hideDetails"), imported = true,
-      locked = j.optBoolean("locked", false), hwid = j.optString("hwid"))
+      locked = j.optBoolean("locked", false), hwid = j.optString("hwid"), message = j.optString("message"))
   }
 
   fun toJson(c: Config): JSONObject = JSONObject().put("name", c.name).put("protocol", c.protocol)
