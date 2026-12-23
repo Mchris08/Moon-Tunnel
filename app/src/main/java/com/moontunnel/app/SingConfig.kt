@@ -16,6 +16,14 @@ object SingConfig {
     val type = ob.optString("type").ifEmpty { types[c.protocol.lowercase()] ?: c.protocol.lowercase() }
     ob.put("type", type).put("tag", "proxy")
     val ep = type == "wireguard" || type == "openvpn-client"
+    if (type == "wireguard" && c.host.isNotBlank() && c.host != "127.0.0.1" && c.host.all { it.isDigit() || it == '.' }) {
+      val ps = ob.optJSONArray("peers")
+      if (ps != null) for (i in 0 until ps.length()) {
+        val p = ps.optJSONObject(i) ?: continue
+        val a = p.optString("address")
+        if (a.isNotBlank() && !a.contains(":") && !a.all { it.isDigit() || it == '.' }) p.put("address", c.host)
+      }
+    }
     if (!ep && !ob.has("server") && c.host.isNotBlank()) ob.put("server", c.host)
     if (!ep && !ob.has("server_port") && c.port > 0) ob.put("server_port", c.port)
     val tls = ob.optJSONObject("tls")
