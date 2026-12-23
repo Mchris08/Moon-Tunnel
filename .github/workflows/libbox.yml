@@ -3,52 +3,20 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: sing-box tag
-        default: v1.14.2
+        description: sing-box-lx release tag
+        default: v1.14.10-lx.59
 jobs:
   libbox:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: SagerNet/sing-box
-          ref: ${{ inputs.tag }}
-          path: sing-box
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: sing-box/go.mod
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - name: Build libbox
-        working-directory: sing-box
+      - name: Download libbox from sing-box-lx
         run: |
-          export PATH="$PATH:$(go env GOPATH)/bin"
-          make lib_install || { go install -v github.com/sagernet/gomobile/cmd/gomobile@latest; go install -v github.com/sagernet/gomobile/cmd/gobind@latest; }
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;28.0.13004108" || true
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.0.13004108"
-          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
-          make lib_android || go run ./cmd/internal/build_libbox -target android
-          ls -la
-      - name: Print API
-        working-directory: sing-box
-        run: |
-          AAR=$(ls *.aar | head -1)
-          mkdir -p x && cd x && unzip -q -o ../$AAR classes.jar
-          {
-            echo "== classes =="
-            unzip -l classes.jar | grep -o 'io/nekohasekai/libbox/[A-Za-z0-9_$]*\.class' | sed 's/\.class//' | sort
-            for c in PlatformInterface TunOptions BoxService SetupOptions CommandServer CommandServerHandler InterfaceUpdateListener LocalDNSTransport; do
-              echo "== $c =="
-              javap -public -cp classes.jar io.nekohasekai.libbox.$c || true
-            done
-            echo "== Libbox =="
-            javap -public -cp classes.jar io.nekohasekai.libbox.Libbox | grep -Ei "newservice|setup|version|newcommand|checkconfig" || true
-          } | tee ../api.txt
+          V="${{ inputs.tag }}"
+          mkdir -p out
+          curl -fL -o "out/libbox-${V#v}.aar" "https://github.com/Leadaxe/sing-box-lx/releases/download/${V}/libbox-${V#v}.aar"
+          ls -la out
+          sha256sum out/*.aar
       - uses: actions/upload-artifact@v4
         with:
           name: libbox
-          path: |
-            sing-box/*.aar
-            sing-box/api.txt
+          path: out/*.aar
