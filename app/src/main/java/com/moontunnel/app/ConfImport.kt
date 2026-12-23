@@ -133,6 +133,11 @@ object ConfImport {
     if (user.isNotBlank()) o.put("username", user).put("password", pass)
     if (dataCiphers.isNotEmpty()) { val a = JSONArray(); dataCiphers.split(":").forEach { a.put(it) }; o.put("data_ciphers", a) }
     if (cipher.isNotEmpty()) o.put("data_ciphers_fallback", cipher)
+    if (dataCiphers.isEmpty() && cipher.isNotEmpty()) {
+      val a = JSONArray()
+      listOf("AES-256-GCM", "AES-128-GCM", "CHACHA20-POLY1305", cipher.uppercase()).distinct().forEach { a.put(it) }
+      o.put("data_ciphers", a)
+    }
     if (auth.isNotEmpty()) o.put("auth", auth.uppercase())
     if (comp) o.put("allow_compression", "asym")
     return o
