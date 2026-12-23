@@ -21,16 +21,22 @@ private fun rate(b: Long): String = when {
 fun SpeedCard() {
   var down by remember { mutableStateOf(0L) }
   var up by remember { mutableStateOf(0L) }
+  var td by remember { mutableStateOf(0L) }
+  var tu by remember { mutableStateOf(0L) }
   LaunchedEffect(Unit) {
     val uid = Process.myUid()
     var lr = TrafficStats.getUidRxBytes(uid)
     var lt = TrafficStats.getUidTxBytes(uid)
+    val br = lr
+    val bt = lt
     while (true) {
       delay(1000)
       val r = TrafficStats.getUidRxBytes(uid)
       val t = TrafficStats.getUidTxBytes(uid)
       if (r >= 0 && lr >= 0) down = maxOf(0L, r - lr)
+      if (r >= 0 && br >= 0) td = maxOf(0L, r - br)
       if (t >= 0 && lt >= 0) up = maxOf(0L, t - lt)
+      if (t >= 0 && bt >= 0) tu = maxOf(0L, t - bt)
       lr = r
       lt = t
     }
@@ -40,11 +46,20 @@ fun SpeedCard() {
       Column(Modifier.weight(1f)) {
         Text("\u2193 Download", color = C.sub, fontSize = 13.sp)
         Text(rate(down), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text("Total " + size(td), color = C.sub, fontSize = 12.sp)
       }
       Column(Modifier.weight(1f)) {
         Text("\u2191 Upload", color = C.sub, fontSize = 13.sp)
         Text(rate(up), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text("Total " + size(tu), color = C.sub, fontSize = 12.sp)
       }
     }
   }
+}
+
+private fun size(b: Long): String = when {
+  b >= 1073741824L -> String.format("%.2f GB", b / 1073741824.0)
+  b >= 1048576L -> String.format("%.1f MB", b / 1048576.0)
+  b >= 1024L -> String.format("%.0f KB", b / 1024.0)
+  else -> b.toString() + " B"
 }
