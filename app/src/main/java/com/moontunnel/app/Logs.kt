@@ -1,4 +1,9 @@
 package com.moontunnel.app
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Handler
@@ -91,7 +96,30 @@ fun LogScreen() {
       TextButton({ AppLog.clear(); box = "" }) { Text("Clear") }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-      SelectionContainer { Text(text, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = C.text) }
+      SelectionContainer {
+        val light = C.bg1.luminance() > 0.5f
+        val styled = buildAnnotatedString {
+          text.lines().forEachIndexed { i, l ->
+            if (i > 0) append(System.lineSeparator())
+            val c = logColor(l, light)
+            if (c != null) { withStyle(SpanStyle(color = c)) { append(l) } } else { append(l) }
+          }
+        }
+        Text(styled, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = C.text)
+      }
     }
+  }
+}
+
+private fun logColor(l: String, light: Boolean): Color? {
+  val s = l.lowercase()
+  val red = if (light) Color(0xFFC62828) else Color(0xFFFF5252)
+  val green = if (light) Color(0xFF1B7F3B) else Color(0xFF4ADE80)
+  val yellow = if (light) Color(0xFFB26A00) else Color(0xFFFFD54F)
+  return when {
+    Regex("error|exception|fail|fatal|denied|refused|panic|timeout").containsMatchIn(s) -> red
+    s.contains("debug") -> yellow
+    s.contains("connected") && !s.contains("disconnected") && !s.contains("not connected") -> green
+    else -> null
   }
 }
