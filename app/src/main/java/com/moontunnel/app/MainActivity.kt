@@ -134,12 +134,12 @@ class MainActivity : ComponentActivity() {
             startService(Intent(this@MainActivity, TunnelService::class.java).setAction("STOP"))
           } else {
             tries++
-            if (tries >= 6) {
+            if (tries >= 30) {
               needVerify = false
               errors = listOf("Could not verify your time through the tunnel. Disconnected.")
               AppLog.add("verify failed - no server reply")
               startService(Intent(this@MainActivity, TunnelService::class.java).setAction("STOP"))
-            } else delay(10000)
+            } else delay(2000)
           }
         }
       }
