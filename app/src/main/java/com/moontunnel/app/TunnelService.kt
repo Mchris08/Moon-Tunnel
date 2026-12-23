@@ -50,7 +50,7 @@ class TunnelService : VpnService() {
     AppLog.add("connecting...")
     Thread {
       try {
-        Engine.start(this, cfg)
+        if (cfg.protocol == "IKEv2") Ikev2.start(this, cfg) else Engine.start(this, cfg)
         handler.post {
           if (my != gen) return@post
           VpnState.connecting.value = false
@@ -82,7 +82,7 @@ class TunnelService : VpnService() {
     handler.removeCallbacksAndMessages(null)
     VpnState.connected.value = false
     VpnState.expiry.longValue = 0L
-    Thread { try { Engine.stop() } catch (e: Throwable) {} }.start()
+    Thread { try { Engine.stop(); Ikev2.stop(this) } catch (e: Throwable) {} }.start()
     stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
   }
 
@@ -113,7 +113,7 @@ class TunnelService : VpnService() {
   override fun onRevoke() { AppLog.add("another VPN took over"); shutdown() }
 
   override fun onDestroy() {
-    if (VpnState.connected.value || VpnState.connecting.value) Thread { try { Engine.stop() } catch (e: Throwable) {} }.start()
+    if (VpnState.connected.value || VpnState.connecting.value) Thread { try { Engine.stop(); Ikev2.stop(this) } catch (e: Throwable) {} }.start()
     VpnState.connected.value = false
     VpnState.connecting.value = false
     VpnState.expiry.longValue = 0L
