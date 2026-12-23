@@ -24,6 +24,17 @@ object SingConfig {
         if (a.isNotBlank() && !a.contains(":") && !a.all { it.isDigit() || it == '.' }) p.put("address", c.host)
       }
     }
+    if (type == "openvpn-client" && c.host.isNotBlank() && c.host.all { it.isDigit() || it == '.' }) {
+      fun isIp(x: String) = x.all { it.isDigit() || it == '.' || it == ':' }
+      val sv = ob.optJSONArray("servers")
+      if (sv != null) for (i in 0 until sv.length()) {
+        val q = sv.optJSONObject(i) ?: continue
+        val h = q.optString("server")
+        if (h.isNotBlank() && !isIp(h)) q.put("server", c.host)
+      }
+      val h0 = ob.optString("server")
+      if (h0.isNotBlank() && !isIp(h0)) ob.put("server", c.host)
+    }
     if (!ep && !ob.has("server") && c.host.isNotBlank()) ob.put("server", c.host)
     if (!ep && !ob.has("server_port") && c.port > 0) ob.put("server_port", c.port)
     val tls = ob.optJSONObject("tls")
