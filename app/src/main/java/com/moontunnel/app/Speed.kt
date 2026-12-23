@@ -45,13 +45,15 @@ fun SpeedCard() {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Column(Modifier.weight(1f)) {
         Text("\u2193 Download", color = C.sub, fontSize = 13.sp)
-        Text(rate(down), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text("Total " + size(td), color = C.sub, fontSize = 12.sp)
+        Text(rate(down), fontSize = 18.sp, fontWeight = FontWeight.Bold)
       }
       Column(Modifier.weight(1f)) {
         Text("\u2191 Upload", color = C.sub, fontSize = 13.sp)
-        Text(rate(up), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text("Total " + size(tu), color = C.sub, fontSize = 12.sp)
+        Text(rate(up), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+      }
+      Column(Modifier.weight(1f)) {
+        Text("Total used", color = C.sub, fontSize = 13.sp)
+        Text(size(td + tu), fontSize = 18.sp, fontWeight = FontWeight.Bold)
       }
     }
   }
