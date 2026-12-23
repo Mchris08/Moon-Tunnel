@@ -28,8 +28,8 @@ import androidx.compose.ui.window.DialogProperties
 import org.json.JSONObject
 
 private val tunnelNames = listOf("Secure Shell (SSH)", "V2Ray/Xray", "Hysteria", "Shadowsocks", "WireGuard / AmneziaWG", "OpenVPN")
-private val fromNames = listOf("None (Direct)", "DNS (DNSTT)", "HTTP Proxy", "HTTP (Obfs)", "TLS/SSL Proxy", "TLS/SSL (Obfs)", "TLS/SSL (stunnel)")
-private val fromKeys = listOf("none", "dnstt", "http_proxy", "http_obfs", "tls_proxy", "tls_obfs", "stunnel")
+private val fromNames = listOf("None (Direct)", "DNS (DNSTT)", "HTTP Proxy", "HTTP (Obfs)", "TLS/SSL Proxy", "TLS/SSL (Obfs)", "TLS/SSL (stunnel)", "XHTTP")
+private val fromKeys = listOf("none", "dnstt", "http_proxy", "http_obfs", "tls_proxy", "tls_obfs", "stunnel", "xhttp")
 private val ssMethods = listOf("2022-blake3-aes-128-gcm", "aes-256-gcm", "chacha20-ietf-poly1305")
 
 private fun summary(t: Int, f: Int): String = when (t) {
@@ -83,6 +83,10 @@ fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> 
   val qrCtx = LocalContext.current
   val qrPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) scanned = QrImage.decode(qrCtx, uri) ?: "" }
   var showGen by remember { mutableStateOf(false) }
+  var xHost by remember { mutableStateOf(mt0.optString("xHost")) }
+  var xPath by remember { mutableStateOf(mt0.optString("xPath")) }
+  var xMode by remember { mutableStateOf(mt0.optString("xMode", "auto")) }
+  var xUuid by remember { mutableStateOf(mt0.optString("xUuid")) }
   var ns by remember { mutableStateOf(mt0.optString("nameserver")) }
   var dnsDomain by remember { mutableStateOf(mt0.optString("dnsDomain")) }
   var pubkey by remember { mutableStateOf(mt0.optString("pubkey")) }
@@ -102,7 +106,7 @@ fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> 
         ex.put("user", user.trim()).put("password", pass)
         ex.put("mt", JSONObject().put("from", fromKeys[from]).put("customPayload", customPayload)
           .put("proxyHost", proxyHost.trim()).put("proxyPort", proxyPort.toIntOrNull() ?: 8080)
-          .put("nameserver", ns.trim()).put("dnsDomain", dnsDomain.trim()).put("pubkey", pubkey.trim()))
+          .put("nameserver", ns.trim()).put("dnsDomain", dnsDomain.trim()).put("pubkey", pubkey.trim()).put("xHost", xHost.trim()).put("xPath", xPath.trim()).put("xMode", xMode.trim()).put("xUuid", xUuid.trim()))
       }
       1 -> if (v2json.isNotBlank()) {
         try { val o = JSONObject(v2json); o.keys().forEach { ex.put(it, o.get(it)) } }
@@ -191,6 +195,7 @@ fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> 
             if (from == 2 || from == 4) { Fld("Proxy host", proxyHost, { proxyHost = it }); Fld("Proxy port", proxyPort, { proxyPort = it }) }
             if (from == 4 || from == 5 || from == 6) Fld("SNI", sni, { sni = it })
             if (from == 1) { Fld("DNS name server (IP)", ns, { ns = it }); Fld("DNSTT domain", dnsDomain, { dnsDomain = it }); Fld("DNSTT public key", pubkey, { pubkey = it }) }
+            if (from == 7) { Fld("XHTTP server (domain)", xHost, { xHost = it }); Fld("XHTTP path", xPath, { xPath = it }); Fld("XHTTP mode: auto, packet-up, stream-up or stream-one", xMode, { xMode = it }); Fld("VLESS UUID", xUuid, { xUuid = it }) }
             if (customPayload || from == 3) {
               Fld("Payload (use [host] [port] [crlf])", payload, { payload = it }, 4)
               Button({ showGen = true }, Modifier.fillMaxWidth()) { Text("Generate payload") }
