@@ -164,7 +164,7 @@ class MainActivity : ComponentActivity() {
           AppLog.add("starting tunnel - time is verified through the tunnel")
           val isDt = try { org.json.JSONObject(cfg.extra).optJSONObject("mt")?.optString("from") == "dnstt" } catch (e: Exception) { false }
           needVerify = !isDt
-          val exp = System.currentTimeMillis() + (if (isDt) 12 * 3600000L else 9 * 60000L)
+          val exp = System.currentTimeMillis() + (if (isDt) 12 * 3600000L else 4 * 60000L)
           val i = Intent(this@MainActivity, TunnelService::class.java)
             .putExtra("expiry", exp).putExtra("name", cfg.name).putExtra("protocol", cfg.protocol)
             .putExtra("host", cfg.host).putExtra("port", cfg.port)

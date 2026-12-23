@@ -33,7 +33,7 @@ object SingConfig {
 
   fun build(c: Config, logPath: String? = null): String {
     val root = JSONObject()
-    val lg = JSONObject().put("level", "debug")
+    val lg = JSONObject().put("level", if (Opts.debug) "debug" else "warn")
     if (logPath != null) lg.put("output", logPath)
     root.put("log", lg)
     root.put("dns", JSONObject().put("servers", JSONArray()

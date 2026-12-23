@@ -33,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object Opts {
+  var debug = false
   @Volatile var mtu = 0
   @Volatile var bypassLan = false
   @Volatile var dns = ""
@@ -44,6 +45,7 @@ object Opts {
     udpgw = if (p.getBoolean("opt_udpgw", false)) p.getInt("opt_udpgw_port", 7300) else 0
     mtu = p.getInt("opt_mtu", 0)
     bypassLan = p.getBoolean("opt_lan", false)
+    debug = p.getBoolean("opt_debug", false)
     dns = p.getString("opt_dns", "") ?: ""
   }
 }
@@ -91,6 +93,7 @@ fun SettingsHub(prefs: SharedPreferences, themeMode: Int, onTheme: (Int) -> Unit
   var lan by remember { mutableStateOf(prefs.getBoolean("opt_lan", false)) }
   var splitMode by remember { mutableIntStateOf(prefs.getInt("split_mode", 0)) }
   var gw by remember { mutableStateOf(prefs.getBoolean("opt_udpgw", false)) }
+  var dbg by remember { mutableStateOf(prefs.getBoolean("opt_debug", false)) }
   var gwPort by remember { mutableStateOf(prefs.getInt("opt_udpgw_port", 7300).toString()) }
 
   if (dialog == 1) SplitDialog(prefs) { dialog = 0; splitMode = prefs.getInt("split_mode", 0) }
@@ -158,6 +161,14 @@ fun SettingsHub(prefs: SharedPreferences, themeMode: Int, onTheme: (Int) -> Unit
             Text("Keep traffic to private IPs (router, printers) outside the tunnel.", color = C.sub, fontSize = 12.sp)
           }
           Switch(lan, { lan = it; prefs.edit().putBoolean("opt_lan", it).apply() },
+            colors = SwitchDefaults.colors(checkedTrackColor = C.accent))
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+          Column(Modifier.weight(1f)) {
+            Text("Debug logging")
+            Text("Record detailed connection logs in the Logs tab for troubleshooting. Reconnect after changing.", color = C.sub, fontSize = 12.sp)
+          }
+          Switch(dbg, { dbg = it; prefs.edit().putBoolean("opt_debug", it).apply() },
             colors = SwitchDefaults.colors(checkedTrackColor = C.accent))
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
