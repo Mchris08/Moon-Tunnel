@@ -47,6 +47,7 @@ fun ExportDialog(cfg: Config, onClose: () -> Unit, onSave: (String, String) -> U
   var hide by remember { mutableStateOf(true) }
   var root by remember { mutableIntStateOf(0) }
   var hwid by remember { mutableStateOf("") }
+  var msg by remember { mutableStateOf("") }
   var days by remember { mutableStateOf("0") }
   var pw by remember { mutableStateOf("") }
   var result by remember { mutableStateOf("") }
@@ -57,7 +58,7 @@ fun ExportDialog(cfg: Config, onClose: () -> Unit, onSave: (String, String) -> U
     val o = ConfigStore.toJson(cfg).put("name", fname.ifBlank { cfg.name })
       .put("locked", locked).put("mobileOnly", mobile).put("rootPolicy", listOf("any", "require", "block")[root])
       .put("blockSniffers", sniffers).put("blockVpn", true).put("hideDetails", hide)
-      .put("hwid", hwid.trim()).put("expires", if (d > 0) System.currentTimeMillis() + d * 86400000L else 0L)
+      .put("hwid", hwid.trim()).put("message", msg.trim().take(300)).put("expires", if (d > 0) System.currentTimeMillis() + d * 86400000L else 0L)
     result = ConfigCrypto.encrypt(o, pw.trim().ifEmpty { null })
   }
 
@@ -83,6 +84,7 @@ fun ExportDialog(cfg: Config, onClose: () -> Unit, onSave: (String, String) -> U
         }
         Spacer(Modifier.height(8.dp))
         Fld("Lock to device ID (optional)", hwid, { hwid = it })
+        Fld("Message for users (optional)", msg, { msg = it })
         Fld("Expires in days (0 = never)", days, { days = it })
         Fld("Config password (optional)", pw, { pw = it })
         Text("Any restriction above also locks the config.", color = C.sub, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))

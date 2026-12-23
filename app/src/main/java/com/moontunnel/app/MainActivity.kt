@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
     var pwMsg by remember { mutableStateOf("") }
     var editIdx by remember { mutableIntStateOf(-2) }
     var showExport by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf("") }
     var saveText by remember { mutableStateOf("") }
     var needVerify by remember { mutableStateOf(false) }
     val connected = VpnState.connected.value
@@ -210,7 +211,7 @@ class MainActivity : ComponentActivity() {
       ConfigStore.add(prefs, j)
       imported = ConfigStore.load(prefs)
       pending = null; pw = ""; pwMsg = ""
-      Toast.makeText(this, "Config imported", Toast.LENGTH_SHORT).show()
+      Toast.makeText(this, "Config imported", Toast.LENGTH_SHORT).show(); notice = j.optString("message")
     }
 
     fun startImport(text: String) {
@@ -240,6 +241,11 @@ class MainActivity : ComponentActivity() {
       if (editIdx >= 0) ConfigStore.replace(prefs, editIdx, j) else ConfigStore.add(prefs, j)
       imported = ConfigStore.load(prefs); editIdx = -2
     }, { editIdx = -2 })
+    if (notice.isNotBlank()) androidx.compose.material3.AlertDialog(
+      onDismissRequest = { notice = "" },
+      confirmButton = { androidx.compose.material3.TextButton({ notice = "" }) { Text("OK") } },
+      title = { Text("Message from config owner") },
+      text = { Text(notice) })
     if (showExport) ExportDialog(server, { showExport = false }) { text, nm ->
         val p = FileSave.saveMtc(this@MainActivity, nm + ".mtc", text)
         if (p != null) android.widget.Toast.makeText(this@MainActivity, "Saved to " + p, android.widget.Toast.LENGTH_LONG).show()
