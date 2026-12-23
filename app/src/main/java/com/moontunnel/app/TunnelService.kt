@@ -28,6 +28,7 @@ class TunnelService : VpnService() {
     if (i.action == "EXTEND") {
       if (VpnState.connected.value && ms > 0) {
         VpnState.expiry.longValue = expiry
+        Wake.on(this, ms + 60_000)
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed({ shutdown() }, ms)
         tick()
@@ -40,6 +41,7 @@ class TunnelService : VpnService() {
       dns = i.getStringExtra("dns") ?: "1.1.1.1", extra = i.getStringExtra("extra") ?: "")
     if (ms <= 0) { shutdown(); return START_NOT_STICKY }
     startForeground(1, notif("Connecting..."))
+    Wake.on(this, ms + 60_000)
     VpnState.error.value = ""
     VpnState.connecting.value = true
     val my = ++gen
@@ -74,6 +76,7 @@ class TunnelService : VpnService() {
     gen++
     VpnState.connecting.value = false
     AppLog.add("disconnected")
+    Wake.off()
     handler.removeCallbacksAndMessages(null)
     VpnState.connected.value = false
     VpnState.expiry.longValue = 0L
