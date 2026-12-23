@@ -127,6 +127,7 @@ fun SettingsHub(prefs: SharedPreferences, themeMode: Int, onTheme: (Int) -> Unit
         Text("This ID comes from your device and stays the same after reinstalling. Give it to a config maker to lock a config to this phone.", color = C.sub, fontSize = 13.sp)
       }
     }
+    item { BatteryCard() }
     item {
       Card2 {
         Text("VPN settings", fontWeight = FontWeight.SemiBold)
