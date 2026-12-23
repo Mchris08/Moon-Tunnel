@@ -2,10 +2,20 @@ package com.moontunnel.app
 import android.content.ContentValues
 import android.content.Context
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
+import java.io.File
 
 object FileSave {
   fun saveMtc(ctx: Context, name: String, text: String): String? {
+    try {
+      if (Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()) {
+        val d = File(Environment.getExternalStorageDirectory(), "MoonTunnel")
+        d.mkdirs()
+        File(d, name).writeText(text)
+        return "MoonTunnel/" + name
+      }
+    } catch (e: Exception) {}
     if (Build.VERSION.SDK_INT < 29) return null
     return try {
       val v = ContentValues()

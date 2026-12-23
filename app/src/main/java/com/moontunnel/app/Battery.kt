@@ -42,3 +42,22 @@ fun BatteryCard() {
     }, Modifier.fillMaxWidth()) { Text("Allow background launch") }
   }
 }
+
+@Composable
+fun StorageCard() {
+  val ctx = LocalContext.current
+  Card2 {
+    Text("Export folder", fontWeight = FontWeight.SemiBold)
+    Text("Allow all files access to save exported configs in internal storage under MoonTunnel. Without it they go to Download/MoonTunnel.", color = C.sub, fontSize = 13.sp)
+    Spacer(Modifier.height(8.dp))
+    Button({
+      if (android.os.Build.VERSION.SDK_INT >= 30) {
+        try {
+          ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Throwable) {
+          try { ctx.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e2: Throwable) {}
+        }
+      }
+    }, Modifier.fillMaxWidth()) { Text("Allow all files access") }
+  }
+}

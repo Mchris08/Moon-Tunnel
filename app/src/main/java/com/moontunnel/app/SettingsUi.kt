@@ -128,6 +128,7 @@ fun SettingsHub(prefs: SharedPreferences, themeMode: Int, onTheme: (Int) -> Unit
       }
     }
     item { BatteryCard() }
+    item { StorageCard() }
     item {
       Card2 {
         Text("VPN settings", fontWeight = FontWeight.SemiBold)
