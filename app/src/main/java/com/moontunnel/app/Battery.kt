@@ -45,13 +45,14 @@ fun BatteryCard() {
 
 @Composable
 fun StorageCard() {
-  val ctx = LocalContext.current
+&
+  val perm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
   Card2 {
     Text("Export folder", fontWeight = FontWeight.SemiBold)
     Text("Allow all files access to save exported configs in internal storage under MoonTunnel. Without it they go to Download/MoonTunnel.", color = C.sub, fontSize = 13.sp)
     Spacer(Modifier.height(8.dp))
     Button({
-      if (android.os.Build.VERSION.SDK_INT >= 30) {
+      if (android.os.Build.VERSION.SDK_INT < 30) { perm.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) } else {
         try {
           ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Throwable) {

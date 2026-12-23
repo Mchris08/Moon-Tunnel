@@ -9,7 +9,8 @@ import java.io.File
 object FileSave {
   fun saveMtc(ctx: Context, name: String, text: String): String? {
     try {
-      if (Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()) {
+      val ok = if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager() else ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
+      if (ok) {
         val d = File(Environment.getExternalStorageDirectory(), "MoonTunnel")
         d.mkdirs()
         File(d, name).writeText(text)
