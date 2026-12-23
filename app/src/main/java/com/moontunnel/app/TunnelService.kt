@@ -41,6 +41,8 @@ class TunnelService : VpnService() {
       dns = i.getStringExtra("dns") ?: "1.1.1.1", extra = i.getStringExtra("extra") ?: "")
     if (ms <= 0) { shutdown(); return START_NOT_STICKY }
     startForeground(1, notif("Connecting..."))
+    Usage.reset()
+    Usage.reset()
     Wake.on(this, ms + 60_000)
     VpnState.error.value = ""
     VpnState.connecting.value = true
@@ -98,12 +100,14 @@ class TunnelService : VpnService() {
   }
 
   private fun tick() {
+    Usage.poll(this)
+    Usage.poll(this)
     val left = VpnState.expiry.longValue - System.currentTimeMillis()
     if (!VpnState.connected.value || left <= 0) return
     val h = left / 3600000L
     val m = (left / 60000L) % 60L
-    getSystemService(NotificationManager::class.java).notify(1, notif("Connected - " + h + "h " + m + "m left"))
-    handler.postDelayed({ tick() }, 30000)
+    getSystemService(NotificationManager::class.java).notify(1, notif("Connected - " + h + "h " + m + "m left - Total used " + Usage.fmt(Usage.total(this))))
+    handler.postDelayed({ tick() }, 5000)
   }
 
   override fun onRevoke() { AppLog.add("another VPN took over"); shutdown() }

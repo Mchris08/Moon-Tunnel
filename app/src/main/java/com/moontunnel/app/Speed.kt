@@ -53,7 +53,7 @@ fun SpeedCard() {
       }
       Column(Modifier.weight(1f)) {
         Text("Total used", color = C.sub, fontSize = 13.sp)
-        Text(size(td + tu), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(size(Usage.total(androidx.compose.ui.platform.LocalContext.current) + (td + tu) * 0L), fontSize = 18.sp, fontWeight = FontWeight.Bold)
       }
     }
   }
