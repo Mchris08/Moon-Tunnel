@@ -1,4 +1,6 @@
 package com.moontunnel.app
+
+import androidx.compose.material.icons.filled.Info
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -198,7 +200,13 @@ fun SettingsHub(prefs: SharedPreferences, themeMode: Int, onTheme: (Int) -> Unit
         Text("Mobile data only, root rules, anti-sniffing, expiry, device lock and passwords are set when a config is exported. They cannot be changed here.", color = C.sub, fontSize = 13.sp)
       }
     }
+    item {
+      var helpOpen by remember { mutableStateOf(false) }
+      Card2 { MenuRow(Icons.Filled.Info, "Help & guides", "Step-by-step setup for every connection mode") { helpOpen = true } }
+      if (helpOpen) HelpDialog { helpOpen = false }
+    }
     item { Text("Moon Tunnel v1.3", color = C.sub, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+    item { MoonwalkerFooter() }
   }
 }
 
