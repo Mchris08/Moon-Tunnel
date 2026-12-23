@@ -27,7 +27,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.json.JSONObject
 
-private val tunnelNames = listOf("Secure Shell (SSH)", "V2Ray/Xray", "Hysteria", "Shadowsocks", "WireGuard", "OpenVPN")
+private val tunnelNames = listOf("Secure Shell (SSH)", "V2Ray/Xray", "Hysteria", "Shadowsocks", "WireGuard / AmneziaWG", "OpenVPN")
 private val fromNames = listOf("None (Direct)", "DNS (DNSTT)", "HTTP Proxy", "HTTP (Obfs)", "TLS/SSL Proxy", "TLS/SSL (Obfs)", "TLS/SSL (stunnel)")
 private val fromKeys = listOf("none", "dnstt", "http_proxy", "http_obfs", "tls_proxy", "tls_obfs", "stunnel")
 private val ssMethods = listOf("2022-blake3-aes-128-gcm", "aes-256-gcm", "chacha20-ietf-poly1305")
@@ -212,7 +212,7 @@ fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> 
           }
           4, 5 -> {
             if (tunnel == 5) { Fld("Username (only if the profile asks for one)", user, { user = it }); Fld("Password", pass, { pass = it }) }
-            Fld(if (tunnel == 4) "Paste the WireGuard .conf text" else "Paste the OpenVPN .ovpn text", cfgText, { cfgText = it }, 12)
+            Fld(if (tunnel == 4) "Paste the WireGuard or AmneziaWG .conf text" else "Paste the OpenVPN .ovpn text", cfgText, { cfgText = it }, 12)
           }
           else -> {
             Row(Modifier.horizontalScroll(rememberScrollState())) {

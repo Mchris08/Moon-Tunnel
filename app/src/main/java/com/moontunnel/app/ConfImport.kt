@@ -61,6 +61,18 @@ object ConfImport {
     val o = JSONObject().put("type", "wireguard").put("tag", "proxy")
       .put("address", addrs).put("private_key", pk).put("peers", JSONArray().put(pe))
     iface["mtu"]?.toIntOrNull()?.let { o.put("mtu", it) }
+    listOf("jc", "jmin", "jmax", "s1", "s2", "s3", "s4").forEach { k -> iface[k]?.trim()?.toIntOrNull()?.let { o.put(k, it) } }
+    (1..4).forEach { n -> iface["h" + n]?.trim()?.let { v -> if (v.isNotEmpty()) { val l = v.toLongOrNull(); if (l != null) o.put("h" + n, l) else o.put("h" + n, v) } } }
+    (1..5).forEach { n -> iface["i" + n]?.trim()?.let { v -> if (v.isNotEmpty()) o.put("i" + n, v) } }
+    iface["headerprotectionkey"]?.trim()?.takeIf { it.isNotEmpty() }?.let { o.put("header_protection_key", it) }
+    iface["contentpaddingaddition"]?.trim()?.takeIf { it.isNotEmpty() }?.let { o.put("content_padding_addition", it) }
+    iface["rekeyaftertime"]?.trim()?.takeIf { it.isNotEmpty() }?.let { o.put("rekey_after_time", it) }
+    iface["rekeytimeout"]?.trim()?.takeIf { it.isNotEmpty() }?.let { o.put("rekey_timeout", it) }
+    iface["rejectaftertime"]?.trim()?.takeIf { it.isNotEmpty() }?.let { o.put("reject_after_time", it) }
+    iface["keepalivetimeout"]?.trim()?.takeIf { it.isNotEmpty() }?.let { o.put("keepalive_timeout", it) }
+    iface["maxhandshakeattempts"]?.trim()?.takeIf { it.isNotEmpty() }?.let { o.put("max_handshake_attempts", it) }
+    iface["randomtrailers"]?.trim()?.lowercase()?.let { if (it == "on" || it == "true") o.put("random_trailers", true) }
+    iface["disablecookies"]?.trim()?.lowercase()?.let { if (it == "on" || it == "true") o.put("disable_cookies", true) }
     return o
   }
 
