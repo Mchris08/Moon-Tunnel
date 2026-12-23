@@ -45,7 +45,7 @@ fun BatteryCard() {
 
 @Composable
 fun StorageCard() {
-&
+  val ctx = LocalContext.current
   val perm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
   Card2 {
     Text("Export folder", fontWeight = FontWeight.SemiBold)
