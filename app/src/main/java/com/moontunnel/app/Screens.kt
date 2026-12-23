@@ -1,4 +1,7 @@
 package com.moontunnel.app
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.core.*
@@ -107,6 +110,20 @@ fun HomeScreen(connected: Boolean, busy: Boolean, remaining: Long, server: Confi
           Text("Error log", color = C.red, fontWeight = FontWeight.Bold)
         }
         errors.forEach { Text("- $it", color = C.red, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp)) }
+      }
+    }
+    item {
+      val ctx = androidx.compose.ui.platform.LocalContext.current
+      androidx.compose.runtime.LaunchedEffect(Unit) { ConfigNotice.load(ctx) }
+      if (ConfigNotice.text.value.isNotBlank()) {
+        Card2 {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Info, null, tint = C.teal); Spacer(Modifier.width(10.dp))
+            Text("Message from config owner", color = C.sub, fontSize = 13.sp)
+          }
+          Text(ConfigNotice.text.value, fontSize = 14.sp,
+            modifier = Modifier.padding(top = 8.dp).heightIn(max = 160.dp).verticalScroll(rememberScrollState()))
+        }
       }
     }
   }
@@ -233,4 +250,11 @@ fun SettingsScreen(themeMode: Int, onTheme: (Int) -> Unit, deviceId: String) {
     } }
     item { Text("Moon Tunnel v1.3", color = C.sub, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
   }
+}
+
+
+object ConfigNotice {
+  val text = androidx.compose.runtime.mutableStateOf("")
+  fun load(c: android.content.Context) { text.value = c.getSharedPreferences("moon", 0).getString("cfg_notice", "") ?: "" }
+  fun set(c: android.content.Context, v: String) { text.value = v; c.getSharedPreferences("moon", 0).edit().putString("cfg_notice", v).apply() }
 }

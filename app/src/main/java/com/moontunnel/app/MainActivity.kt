@@ -211,7 +211,7 @@ class MainActivity : ComponentActivity() {
       ConfigStore.add(prefs, j)
       imported = ConfigStore.load(prefs)
       pending = null; pw = ""; pwMsg = ""
-      Toast.makeText(this, "Config imported", Toast.LENGTH_SHORT).show(); notice = j.optString("message")
+      Toast.makeText(this, "Config imported", Toast.LENGTH_SHORT).show(); ConfigNotice.set(this, j.optString("message"))
     }
 
     fun startImport(text: String) {
