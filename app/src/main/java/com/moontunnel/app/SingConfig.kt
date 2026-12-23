@@ -51,10 +51,10 @@ object SingConfig {
     val mtx = try { JSONObject(c.extra).optJSONObject("mt") } catch (e: Exception) { null }
     if (mtx != null && mtx.optString("from") == "xhttp" && mtx.optString("xHost").isNotBlank()) {
       val xh = mtx.optString("xHost")
-      obs.put(JSONObject().put("type", "vless").put("tag", "xhttp-hop").put("server", xh).put("server_port", 443)
+      obs.put(JSONObject().put("type", "vless").put("tag", "xhttp-hop").put("server", xh).put("server_port", mtx.optString("xPort").toIntOrNull() ?: 443)
         .put("uuid", mtx.optString("xUuid"))
-        .put("tls", JSONObject().put("enabled", true).put("server_name", xh))
-        .put("transport", JSONObject().put("type", "xhttp").put("host", xh).put("path", mtx.optString("xPath")).put("mode", mtx.optString("xMode").ifBlank { "auto" })))
+        .put("tls", JSONObject().put("enabled", true).put("server_name", mtx.optString("xSni").ifBlank { xh }))
+        .put("transport", JSONObject().put("type", "xhttp").put("host", mtx.optString("xHdr").ifBlank { xh }).put("path", mtx.optString("xPath")).put("mode", mtx.optString("xMode").ifBlank { "auto" })))
       main.put("detour", "xhttp-hop")
     }
     if (main.optString("type") == "wireguard" || main.optString("type") == "openvpn-client") root.put("endpoints", JSONArray().put(main))

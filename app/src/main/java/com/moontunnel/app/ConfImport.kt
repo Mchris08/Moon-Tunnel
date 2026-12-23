@@ -57,7 +57,7 @@ object ConfImport {
     split(peer["allowedips"] ?: "0.0.0.0/0, ::/0").forEach { allowed.put(it) }
     val pe = JSONObject().put("address", h).put("port", port).put("public_key", pub).put("allowed_ips", allowed)
     peer["presharedkey"]?.let { pe.put("pre_shared_key", it) }
-    peer["persistentkeepalive"]?.toIntOrNull()?.let { pe.put("persistent_keepalive_interval", it) }
+    peer["persistentkeepalive"]?.trim()?.let { v -> val n = v.toIntOrNull(); if (n != null) pe.put("persistent_keepalive_interval", n) else if (Regex("[0-9]+-[0-9]+").matches(v)) pe.put("persistent_keepalive_interval", v) }
     val o = JSONObject().put("type", "wireguard").put("tag", "proxy")
       .put("address", addrs).put("private_key", pk).put("peers", JSONArray().put(pe))
     iface["mtu"]?.toIntOrNull()?.let { o.put("mtu", it) }

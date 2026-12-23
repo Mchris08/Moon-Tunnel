@@ -87,6 +87,9 @@ fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> 
   var xPath by remember { mutableStateOf(mt0.optString("xPath")) }
   var xMode by remember { mutableStateOf(mt0.optString("xMode", "auto")) }
   var xUuid by remember { mutableStateOf(mt0.optString("xUuid")) }
+  var xPort by remember { mutableStateOf(mt0.optString("xPort", "443")) }
+  var xSni by remember { mutableStateOf(mt0.optString("xSni")) }
+  var xHdr by remember { mutableStateOf(mt0.optString("xHdr")) }
   var ns by remember { mutableStateOf(mt0.optString("nameserver")) }
   var dnsDomain by remember { mutableStateOf(mt0.optString("dnsDomain")) }
   var pubkey by remember { mutableStateOf(mt0.optString("pubkey")) }
@@ -106,7 +109,7 @@ fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> 
         ex.put("user", user.trim()).put("password", pass)
         ex.put("mt", JSONObject().put("from", fromKeys[from]).put("customPayload", customPayload)
           .put("proxyHost", proxyHost.trim()).put("proxyPort", proxyPort.toIntOrNull() ?: 8080)
-          .put("nameserver", ns.trim()).put("dnsDomain", dnsDomain.trim()).put("pubkey", pubkey.trim()).put("xHost", xHost.trim()).put("xPath", xPath.trim()).put("xMode", xMode.trim()).put("xUuid", xUuid.trim()))
+          .put("nameserver", ns.trim()).put("dnsDomain", dnsDomain.trim()).put("pubkey", pubkey.trim()).put("xHost", xHost.trim()).put("xPath", xPath.trim()).put("xMode", xMode.trim()).put("xUuid", xUuid.trim()).put("xPort", xPort.trim()).put("xSni", xSni.trim()).put("xHdr", xHdr.trim()))
       }
       1 -> if (v2json.isNotBlank()) {
         try { val o = JSONObject(v2json); o.keys().forEach { ex.put(it, o.get(it)) } }
@@ -200,6 +203,7 @@ fun ConfigEditor(initial: Config?, onSave: (JSONObject) -> Unit, onClose: () -> 
             if (from == 4 || from == 5 || from == 6) Fld("SNI", sni, { sni = it })
             if (from == 1) { Fld("DNS name server (IP)", ns, { ns = it }); Fld("DNSTT domain", dnsDomain, { dnsDomain = it }); Fld("DNSTT public key", pubkey, { pubkey = it }) }
             if (from == 7) { Fld("XHTTP server (domain)", xHost, { xHost = it }); Fld("XHTTP path", xPath, { xPath = it }); Fld("XHTTP mode: auto, packet-up, stream-up or stream-one", xMode, { xMode = it }); Fld("VLESS UUID", xUuid, { xUuid = it }) }
+            if (from == 7) { Fld("XHTTP port (default 443)", xPort, { xPort = it }); Fld("TLS SNI (optional, defaults to domain)", xSni, { xSni = it }); Fld("Host header (optional, defaults to domain)", xHdr, { xHdr = it }) }
             if (customPayload || from == 3) {
               Fld("Payload (use [host] [port] [crlf])", payload, { payload = it }, 4)
               Button({ showGen = true }, Modifier.fillMaxWidth()) { Text("Generate payload") }
