@@ -199,6 +199,32 @@ class MainActivity : ComponentActivity() {
     }
     LaunchedEffect(connected) { if (connected) fbTries = 0 }
 
+    var rcCount by remember { mutableIntStateOf(0) }
+    DisposableEffect(Unit) {
+      val cm = this@MainActivity.getSystemService(android.net.ConnectivityManager::class.java)
+      var last: android.net.Network? = null
+      val t0 = System.currentTimeMillis()
+      fun trigger() {
+        if (System.currentTimeMillis() - t0 > 3000 && prefs.getBoolean("opt_autoreconnect", false) && VpnState.connected.value) {
+          AppLog.add("network changed - reconnecting")
+          startService(Intent(this@MainActivity, TunnelService::class.java).setAction("STOP"))
+          rcCount++
+        }
+      }
+      val cb = object : android.net.ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(n: android.net.Network) { val prev = last; last = n; if (prev != null && prev != n) trigger() }
+        override fun onLost(n: android.net.Network) { if (n == last) { last = null; trigger() } }
+      }
+      val req = android.net.NetworkRequest.Builder()
+        .addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        .addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build()
+      try { cm.registerNetworkCallback(req, cb) } catch (e: Exception) { AppLog.add("network watch failed: " + e.message) }
+      onDispose { try { cm.unregisterNetworkCallback(cb) } catch (e: Exception) {} }
+    }
+    LaunchedEffect(rcCount) {
+      if (rcCount > 0) { delay(2500); if (!VpnState.connected.value && !VpnState.connecting.value) { fb[1] = true; toggle() } }
+    }
+
     fun addTime() {
       if (busy) return
       AdManager.showRewarded(this) {

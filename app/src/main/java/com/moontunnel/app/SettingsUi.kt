@@ -107,6 +107,7 @@ fun SettingsHub(prefs: SharedPreferences, themeMode: Int, onTheme: (Int) -> Unit
   if (dialog == 1) SplitDialog(prefs) { dialog = 0; splitMode = prefs.getInt("split_mode", 0) }
   if (dialog == 2) IpHunterDialog { dialog = 0 }
   if (dialog == 3) SubdomainDialog { dialog = 0 }
+  if (dialog == 4) DoctorDialog { dialog = 0 }
 
   val splitText = when (splitMode) { 1 -> "Selected apps bypass the VPN"; 2 -> "Only selected apps use the VPN"; else -> "Off - all apps use the VPN" }
 
@@ -236,6 +237,14 @@ fun SettingsHub(prefs: SharedPreferences, themeMode: Int, onTheme: (Int) -> Unit
           }
           Switch(fbOn, { fbOn = it; prefs.edit().putBoolean("opt_fallback", it).apply() }, colors = SwitchDefaults.colors(checkedTrackColor = C.accent))
         }
+        var arOn by remember { mutableStateOf(prefs.getBoolean("opt_autoreconnect", false)) }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+          Column(Modifier.weight(1f)) {
+            Text("Reconnect on network change")
+            Text("Reconnects when you switch between Wi-Fi and mobile data or between networks. Off by default.", color = C.sub, fontSize = 12.sp)
+          }
+          Switch(arOn, { arOn = it; prefs.edit().putBoolean("opt_autoreconnect", it).apply() }, colors = SwitchDefaults.colors(checkedTrackColor = C.accent))
+        }
         if (fbOn) Row {
           listOf(1, 2, 3).forEach { v ->
             FilterChip(fbN == v, { fbN = v; prefs.edit().putInt("opt_fallback_tries", v).apply() }, { Text(v.toString() + " retry") }, modifier = Modifier.padding(end = 6.dp))
@@ -248,6 +257,7 @@ fun SettingsHub(prefs: SharedPreferences, themeMode: Int, onTheme: (Int) -> Unit
         Text("Tools", fontWeight = FontWeight.SemiBold)
         MenuRow(Icons.Filled.Search, "IP Hunter", "Scan an IP, range or hostname for hosts that answer") { dialog = 2 }
         MenuRow(Icons.Filled.Language, "Subdomain Finder", "List known subdomains of a domain") { dialog = 3 }
+        MenuRow(Icons.Filled.Info, "Connection Doctor", "Test DNS, TCP, UDP and login pages, explained simply") { dialog = 4 }
       }
     }
     item {
