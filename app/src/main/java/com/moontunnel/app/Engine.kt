@@ -245,7 +245,7 @@ object Engine {
         ip = (a2.firstOrNull { it is java.net.Inet4Address } ?: a2.firstOrNull())?.hostAddress
       }
       if (ip == null) throw IllegalStateException("Cannot resolve " + cfg.host + ". Check your internet.")
-      AppLog.add("resolved " + cfg.host + " -> " + ip)
+      AppLog.add("resolved " + cfg.host + " -> " + ip + " (all: " + all.joinToString { it.hostAddress ?: "" } + ")")
       cfg = cfg.copy(host = ip, sni = if (cfg.sni.isBlank()) cfg.host else cfg.sni)
     }
     Opts.gwActive = false
