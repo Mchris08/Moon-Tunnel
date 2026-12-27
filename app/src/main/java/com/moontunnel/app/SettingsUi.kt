@@ -221,6 +221,7 @@ fun SettingsHub(prefs: SharedPreferences, themeMode: Int, onTheme: (Int) -> Unit
           Switch(quic, { quic = it; prefs.edit().putBoolean("opt_block_quic", it).apply() },
             colors = SwitchDefaults.colors(checkedTrackColor = C.accent))
         }
+        AdvWarning()
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
           Column(Modifier.weight(1f)) {
             Text("TLS fragment")
