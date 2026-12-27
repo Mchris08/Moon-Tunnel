@@ -42,6 +42,9 @@ object Opts {
   @Volatile var dnsType = "https"
   @Volatile var blockQuic = false
   @Volatile var fragment = false
+  @Volatile var recFrag = false
+  @Volatile var fp = ""
+  @Volatile var sniOv = ""
   @Volatile var udpgw = 0
   @Volatile var gwActive = false
   @Volatile var gwIn = 0
@@ -55,6 +58,9 @@ object Opts {
     dnsType = p.getString("opt_dns_type", "https") ?: "https"
     blockQuic = p.getBoolean("opt_block_quic", false)
     fragment = p.getBoolean("opt_tls_frag", false)
+    recFrag = p.getBoolean("opt_rec_frag", false)
+    fp = p.getString("opt_fp", "") ?: ""
+    sniOv = p.getString("opt_sni_ov", "") ?: ""
   }
 }
 
@@ -223,6 +229,30 @@ fun SettingsHub(prefs: SharedPreferences, themeMode: Int, onTheme: (Int) -> Unit
           Switch(frag, { frag = it; prefs.edit().putBoolean("opt_tls_frag", it).apply() },
             colors = SwitchDefaults.colors(checkedTrackColor = C.accent))
         }
+        var recOn by remember { mutableStateOf(prefs.getBoolean("opt_rec_frag", false)) }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+          Column(Modifier.weight(1f)) {
+            Text("TLS record fragment")
+            Text("Splits the handshake into two TLS records so the domain name is cut in half. Try this if TLS fragment alone fails.", color = C.sub, fontSize = 12.sp)
+          }
+          Switch(recOn, { recOn = it; prefs.edit().putBoolean("opt_rec_frag", it).apply() },
+            colors = SwitchDefaults.colors(checkedTrackColor = C.accent))
+        }
+        val fps = listOf("", "chrome", "firefox", "safari", "ios", "android", "edge", "random")
+        var fpV by remember { mutableStateOf(prefs.getString("opt_fp", "") ?: "") }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+          Column(Modifier.weight(1f)) {
+            Text("Browser fingerprint (uTLS)")
+            Text("Makes the handshake look like a real browser. Tap to cycle. Only changes configs that already use uTLS.", color = C.sub, fontSize = 12.sp)
+          }
+          OutlinedButton({ val n = fps[(fps.indexOf(fpV) + 1) % fps.size]; fpV = n; prefs.edit().putString("opt_fp", n).apply() }) {
+            Text(if (fpV.isEmpty()) "Per config" else fpV)
+          }
+        }
+        var sniV by remember { mutableStateOf(prefs.getString("opt_sni_ov", "") ?: "") }
+        OutlinedTextField(sniV, { sniV = it.trim(); prefs.edit().putString("opt_sni_ov", it.trim()).apply() },
+          singleLine = true, label = { Text("SNI override (advanced, empty = off)") },
+          modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
       }
     }
     item {

@@ -40,6 +40,9 @@ object SingConfig {
     val tls = ob.optJSONObject("tls")
     if (tls != null && c.sni.isNotBlank() && !tls.has("server_name")) tls.put("server_name", c.sni)
     if (tls != null && Opts.fragment) tls.put("fragment", true)
+    if (tls != null && Opts.recFrag) tls.put("record_fragment", true)
+    if (tls != null && Opts.fp.isNotBlank() && tls.has("utls")) tls.getJSONObject("utls").put("fingerprint", Opts.fp)
+    if (tls != null && Opts.sniOv.isNotBlank() && tls.has("server_name")) tls.put("server_name", Opts.sniOv)
     return ob
   }
 
