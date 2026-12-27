@@ -124,7 +124,9 @@ object ConfImport {
     blocks["key"]?.let { tls.put("client_key", pem(it)) }
     for ((blk, type) in listOf("tls-auth" to "tls_auth", "tls-crypt" to "tls_crypt", "tls-crypt-v2" to "tls_crypt_v2")) {
       val k = blocks[blk] ?: continue
-      val w = JSONObject().put("type", type).put("key", pem(k))
+      val ka = JSONArray()
+      pem(k).trim().lines().forEach { ka.put(it) }
+      val w = JSONObject().put("type", type).put("key", ka)
       if (type == "tls_auth" && keyDir.isNotEmpty()) w.put("direction", keyDir)
       tls.put("control_wrap", w)
     }
