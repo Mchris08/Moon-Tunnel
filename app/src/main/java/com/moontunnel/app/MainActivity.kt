@@ -147,6 +147,8 @@ class MainActivity : ComponentActivity() {
     }
     val remaining = if (connected) maxOf(0L, VpnState.expiry.longValue - now) else balance
 
+    var fbTries by remember { mutableIntStateOf(0) }
+    val fb = remember { booleanArrayOf(false, false) }
     fun toggle() {
       if (connected || VpnState.connecting.value) {
         startService(Intent(this, TunnelService::class.java).setAction("STOP"))
@@ -154,6 +156,8 @@ class MainActivity : ComponentActivity() {
       }
       if (busy) { job?.cancel(); busy = false; AppLog.add("cancelled"); return }
       if (all.isEmpty()) { errors = listOf("Servers not loaded yet. Wait a moment."); return }
+      if (!fb[1]) fbTries = 0
+      fb[1] = false
       val cfg = server
       job = scope.launch {
         busy = true
@@ -178,6 +182,22 @@ class MainActivity : ComponentActivity() {
         busy = false
       }
     }
+
+    val fbErr = VpnState.error.value
+    LaunchedEffect(fbErr) {
+      if (fbErr.isNotBlank() && prefs.getBoolean("opt_fallback", false) && all.size > 1 && fbTries < prefs.getInt("opt_fallback_tries", 2)) {
+        fbTries++
+        val nxt = (sel + 1) % all.size
+        AppLog.add("fallback: trying " + (all.getOrNull(nxt)?.name ?: "next config"))
+        fb[0] = true
+        sel = nxt
+        prefs.edit().putInt("server", nxt).apply()
+      }
+    }
+    LaunchedEffect(sel) {
+      if (fb[0]) { fb[0] = false; fb[1] = true; delay(1500); toggle() }
+    }
+    LaunchedEffect(connected) { if (connected) fbTries = 0 }
 
     fun addTime() {
       if (busy) return

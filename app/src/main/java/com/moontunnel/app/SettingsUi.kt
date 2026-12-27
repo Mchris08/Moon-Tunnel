@@ -225,6 +225,25 @@ fun SettingsHub(prefs: SharedPreferences, themeMode: Int, onTheme: (Int) -> Unit
       }
     }
     item {
+      var fbOn by remember { mutableStateOf(prefs.getBoolean("opt_fallback", false)) }
+      var fbN by remember { mutableIntStateOf(prefs.getInt("opt_fallback_tries", 2)) }
+      Card2 {
+        Text("Smart connection", fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+          Column(Modifier.weight(1f)) {
+            Text("Fallback to next config")
+            Text("If a connection fails, try the next config in your list. Off by default.", color = C.sub, fontSize = 12.sp)
+          }
+          Switch(fbOn, { fbOn = it; prefs.edit().putBoolean("opt_fallback", it).apply() }, colors = SwitchDefaults.colors(checkedTrackColor = C.accent))
+        }
+        if (fbOn) Row {
+          listOf(1, 2, 3).forEach { v ->
+            FilterChip(fbN == v, { fbN = v; prefs.edit().putInt("opt_fallback_tries", v).apply() }, { Text(v.toString() + " retry") }, modifier = Modifier.padding(end = 6.dp))
+          }
+        }
+      }
+    }
+    item {
       Card2 {
         Text("Tools", fontWeight = FontWeight.SemiBold)
         MenuRow(Icons.Filled.Search, "IP Hunter", "Scan an IP, range or hostname for hosts that answer") { dialog = 2 }

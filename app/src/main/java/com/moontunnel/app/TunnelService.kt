@@ -101,7 +101,6 @@ class TunnelService : VpnService() {
 
   private fun tick() {
     Usage.poll(this)
-    Usage.poll(this)
     val left = VpnState.expiry.longValue - System.currentTimeMillis()
     if (!VpnState.connected.value || left <= 0) return
     val h = left / 3600000L
