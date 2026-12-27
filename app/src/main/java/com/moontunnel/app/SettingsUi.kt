@@ -39,6 +39,9 @@ object Opts {
   @Volatile var mtu = 0
   @Volatile var bypassLan = false
   @Volatile var dns = ""
+  @Volatile var dnsType = "https"
+  @Volatile var blockQuic = false
+  @Volatile var fragment = false
   @Volatile var udpgw = 0
   @Volatile var gwActive = false
   @Volatile var gwIn = 0
@@ -49,6 +52,9 @@ object Opts {
     bypassLan = p.getBoolean("opt_lan", false)
     debug = p.getBoolean("opt_debug", false)
     dns = p.getString("opt_dns", "") ?: ""
+    dnsType = p.getString("opt_dns_type", "https") ?: "https"
+    blockQuic = p.getBoolean("opt_block_quic", false)
+    fragment = p.getBoolean("opt_tls_frag", false)
   }
 }
 
@@ -185,6 +191,37 @@ fun SettingsHub(prefs: SharedPreferences, themeMode: Int, onTheme: (Int) -> Unit
           gwPort = v.filter { ch -> ch.isDigit() }.take(5)
           prefs.edit().putInt("opt_udpgw_port", gwPort.toIntOrNull() ?: 7300).apply()
         }, label = { Text("UDPGW port") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+      }
+    }
+    item {
+      var dnsType by remember { mutableStateOf(prefs.getString("opt_dns_type", "https") ?: "https") }
+      var quic by remember { mutableStateOf(prefs.getBoolean("opt_block_quic", false)) }
+      var frag by remember { mutableStateOf(prefs.getBoolean("opt_tls_frag", false)) }
+      Card2 {
+        Text("Privacy & anti-block", fontWeight = FontWeight.SemiBold)
+        Text("Applied the next time you connect.", color = C.sub, fontSize = 12.sp)
+        Text("DNS type", Modifier.padding(top = 8.dp))
+        Row {
+          listOf("DoH (HTTPS)" to "https", "DoT (TLS)" to "tls").forEach { (l, v) ->
+            FilterChip(dnsType == v, { dnsType = v; prefs.edit().putString("opt_dns_type", v).apply() }, { Text(l) }, modifier = Modifier.padding(end = 6.dp))
+          }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+          Column(Modifier.weight(1f)) {
+            Text("Block QUIC")
+            Text("Rejects UDP port 443 so apps fall back to TCP. Helps when QUIC is blocked or slow.", color = C.sub, fontSize = 12.sp)
+          }
+          Switch(quic, { quic = it; prefs.edit().putBoolean("opt_block_quic", it).apply() },
+            colors = SwitchDefaults.colors(checkedTrackColor = C.accent))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+          Column(Modifier.weight(1f)) {
+            Text("TLS fragment")
+            Text("Splits the TLS handshake to get past DPI. Only affects TLS configs.", color = C.sub, fontSize = 12.sp)
+          }
+          Switch(frag, { frag = it; prefs.edit().putBoolean("opt_tls_frag", it).apply() },
+            colors = SwitchDefaults.colors(checkedTrackColor = C.accent))
+        }
       }
     }
     item {

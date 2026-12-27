@@ -39,6 +39,7 @@ object SingConfig {
     if (!ep && !ob.has("server_port") && c.port > 0) ob.put("server_port", c.port)
     val tls = ob.optJSONObject("tls")
     if (tls != null && c.sni.isNotBlank() && !tls.has("server_name")) tls.put("server_name", c.sni)
+    if (tls != null && Opts.fragment) tls.put("fragment", true)
     return ob
   }
 
@@ -49,7 +50,7 @@ object SingConfig {
     root.put("log", lg)
     root.put("dns", JSONObject().put("servers", JSONArray()
       .put(JSONObject().put("type", "local").put("tag", "local"))
-      .put(JSONObject().put("type", "https").put("tag", "remote").put("server", c.dns).put("detour", "proxy")))
+      .put(JSONObject().put("type", Opts.dnsType).put("tag", "remote").put("server", c.dns).put("detour", "proxy")))
       .put("final", "remote"))
     val tun = JSONObject().put("type", "tun").put("tag", "tun-in")
       .put("address", JSONArray().put("172.19.0.1/30")).put("auto_route", true).put("stack", "gvisor")
@@ -77,7 +78,7 @@ object SingConfig {
     if (Dnstt.ns.isNotBlank()) rules.put(JSONObject().put("ip_cidr", JSONArray().put(Dnstt.ns.substringBefore(":") + "/32")).put("action", "route").put("outbound", "direct"))
     if (Opts.gwActive) rules.put(JSONObject().put("inbound", "udpgw-in").put("action", "route").put("outbound", "proxy"))
     rules.put(JSONObject().put("action", "sniff"))
-      .put(JSONObject().put("protocol", "dns").put("action", "hijack-dns"))
+      .put(JSONObject().put("protocol", "dns").put("action", "hijack-dns")).apply { if (Opts.blockQuic) put(JSONObject().put("network", "udp").put("port", 443).put("action", "reject")) }
     if (Opts.bypassLan)
       rules.put(JSONObject().put("ip_is_private", true).put("action", "route").put("outbound", "direct"))
     if (outbound(c).optString("type") == "ssh")
