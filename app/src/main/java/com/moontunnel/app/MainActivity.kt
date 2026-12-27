@@ -149,6 +149,7 @@ class MainActivity : ComponentActivity() {
 
     var fbTries by remember { mutableIntStateOf(0) }
     val fb = remember { booleanArrayOf(false, false) }
+    val fast = remember { booleanArrayOf(false) }
     fun toggle() {
       if (connected || VpnState.connecting.value) {
         startService(Intent(this, TunnelService::class.java).setAction("STOP"))
@@ -156,6 +157,22 @@ class MainActivity : ComponentActivity() {
       }
       if (busy) { job?.cancel(); busy = false; AppLog.add("cancelled"); return }
       if (all.isEmpty()) { errors = listOf("Servers not loaded yet. Wait a moment."); return }
+      if (prefs.getBoolean("opt_fastest", false) && !fast[0] && !fb[1] && all.size > 1 && FastPick.ok(all.getOrNull(sel))) {
+        busy = true
+        AppLog.add("fastest: probing " + all.size + " servers")
+        FastPick.run(all.map { it.host }, all.map { it.port }, all.map { FastPick.ok(it) }) { idx ->
+          if (idx >= 0 && idx != sel) {
+            AppLog.add("fastest: using " + all[idx].name)
+            sel = idx
+            prefs.edit().putInt("server", idx).apply()
+          }
+          fast[0] = true
+          busy = false
+          toggle()
+        }
+        return
+      }
+      fast[0] = false
       if (!fb[1]) fbTries = 0
       fb[1] = false
       val cfg = server

@@ -267,6 +267,15 @@ fun SettingsHub(prefs: SharedPreferences, themeMode: Int, onTheme: (Int) -> Unit
           }
           Switch(fbOn, { fbOn = it; prefs.edit().putBoolean("opt_fallback", it).apply() }, colors = SwitchDefaults.colors(checkedTrackColor = C.accent))
         }
+        var fsOn by remember { mutableStateOf(prefs.getBoolean("opt_fastest", false)) }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+          Column(Modifier.weight(1f)) {
+            Text("Fastest server first")
+            Text("Before connecting, tests every TCP-based server and picks the quickest. Skips UDP types such as WireGuard, Hysteria and OpenVPN.", color = C.sub, fontSize = 12.sp)
+          }
+          Switch(fsOn, { fsOn = it; prefs.edit().putBoolean("opt_fastest", it).apply() },
+            colors = SwitchDefaults.colors(checkedTrackColor = C.accent))
+        }
         var arOn by remember { mutableStateOf(prefs.getBoolean("opt_autoreconnect", false)) }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
           Column(Modifier.weight(1f)) {
