@@ -31,9 +31,9 @@ fun MoonwalkerFooter() {
     animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
     label = "g")
   Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-    Text("DEVELOPED BY", color = C.sub, fontSize = 11.sp, letterSpacing = 5.sp)
+    Text("DEVELOPED BY", color = if (ThemeState.dark) C.sub else Color(0xFF2B3252), fontSize = 11.sp, letterSpacing = 5.sp)
     Spacer(Modifier.height(4.dp))
-    Text("MOONWALKER", color = Color(0xFFD6D0FF), fontSize = 30.sp, fontWeight = FontWeight.Black,
+    Text("MOONWALKER", color = if (ThemeState.dark) Color(0xFFD6D0FF) else Color(0xFF4A3FC4), fontSize = 30.sp, fontWeight = FontWeight.Black,
       fontFamily = FontFamily.SansSerif, letterSpacing = 7.sp,
       style = TextStyle(shadow = Shadow(C.accent, Offset.Zero, g)))
   }
@@ -45,12 +45,12 @@ private fun Guide(title: String, steps: List<String>) {
   Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
     Card2 {
       Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
-        Text(title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(title, fontWeight = FontWeight.SemiBold, color = if (ThemeState.dark) Color(0xFF6AA9FF) else Color(0xFF1565C0), modifier = Modifier.weight(1f))
         Text(if (open) "-" else "+", color = C.accent, fontSize = 20.sp)
       }
       if (open) {
         Spacer(Modifier.height(8.dp))
-        steps.forEachIndexed { i, s -> Text((i + 1).toString() + ". " + s, color = C.sub, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp)) }
+        steps.forEachIndexed { i, s -> Text((i + 1).toString() + ". " + s, color = if (ThemeState.dark) Color(0xFF4ADE80) else Color(0xFF1B7F3B), fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp)) }
       }
     }
   }
