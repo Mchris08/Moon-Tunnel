@@ -50,6 +50,7 @@ async function settings(){const s=await api('GET','/admin/api/settings');
  const I=(id,l,v)=>`<label>${l}</label><input id="${id}" value="${esc(v)}">`;
  $('settings').innerHTML=`<div class=card><h3>Time and ads</h3><div class=row><div>${I('s_rm','Minutes per ad',s.reward_minutes)}</div><div>${I('s_dl','Max ads per day',s.daily_reward_limit)}</div><div>${I('s_cd','Seconds between ads',s.reward_cooldown_s)}</div></div>
  ${I('s_ap','Ad provider',s.ads.provider)}${I('s_sk','Ad SDK key',s.ads.sdk_key)}${I('s_ru','Rewarded ad unit ID',s.ads.rewarded_unit)}</div>
+ <div class=card><h3>Privacy policy contact</h3>${I('s_ce','Contact email shown on /privacy',s.contact_email||'')}</div>
  <div class=card><h3>Social links</h3>${['telegram','whatsapp','youtube','facebook'].map(k=>I('s_'+k,k,s.socials[k])).join('')}</div>
  <div class=card><h3>App control</h3><label>Announcement</label><textarea id=s_an rows=2>${esc(s.announcement)}</textarea>
  <div class=chk><input type=checkbox id=s_mt ${s.maintenance?'checked':''}>Maintenance mode (blocks connecting)</div>
@@ -58,7 +59,7 @@ async function settings(){const s=await api('GET','/admin/api/settings');
 async function saveSet(){await api('PUT','/admin/api/settings',{reward_minutes:$('s_rm').value,daily_reward_limit:$('s_dl').value,reward_cooldown_s:$('s_cd').value,
  ads:{provider:$('s_ap').value,sdk_key:$('s_sk').value,rewarded_unit:$('s_ru').value},
  socials:{telegram:$('s_telegram').value,whatsapp:$('s_whatsapp').value,youtube:$('s_youtube').value,facebook:$('s_facebook').value},
- announcement:$('s_an').value,maintenance:$('s_mt').checked,min_version:$('s_mv').value,update_url:$('s_uu').value});$('ok').textContent=' Saved'}
+ contact_email:$('s_ce').value,announcement:$('s_an').value,maintenance:$('s_mt').checked,min_version:$('s_mv').value,update_url:$('s_uu').value});$('ok').textContent=' Saved'}
 async function devices(q){const l=await api('GET','/admin/api/devices?q='+encodeURIComponent(q||''));
  $('devices').innerHTML=`<div class=card><input id=dq placeholder="Search device ID" value="${esc(q||'')}"><button onclick="devices($('dq').value)">Search</button></div><div class=card style="overflow:auto"><table><tr><th>ID</th><th>Time left</th><th>Status</th><th></th></tr>`+
  l.map(d=>{const left=Math.max(0,d.expires_at-Date.now())+d.balance_ms;return `<tr><td>${esc(d.id.slice(0,12))}</td><td>${Math.round(left/60000)} min</td><td>${d.banned?'BANNED':(d.expires_at>Date.now()?'connected':'idle')}</td>

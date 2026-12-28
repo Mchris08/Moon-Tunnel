@@ -172,6 +172,13 @@ app.post('/admin/api/devices/:id/ban', auth, wrap(async (req, res) => {
 app.post('/admin/api/devices/:id/grant', auth, wrap(async (req, res) => {
   await q(`UPDATE devices SET balance_ms=balance_ms+$2 WHERE id=$1`, [req.params.id, Math.round((+req.body.minutes || 0) * 60000)]); res.json({ ok: true }); }));
 
+app.get('/privacy', wrap(async (req, res) => {
+  const st = await getSettings();
+  const em = String(st.contact_email || '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const html = require('fs').readFileSync(path.join(__dirname, 'public', 'privacy.html'), 'utf8')
+    .replace('{{CONTACT_EMAIL}}', em || 'not set yet');
+  res.type('html').send(html);
+}));
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
 
 init().then(() => app.listen(process.env.PORT || 3000, () => console.log('Moon Tunnel server running')))

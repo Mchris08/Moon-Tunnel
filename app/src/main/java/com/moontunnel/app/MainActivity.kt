@@ -40,8 +40,8 @@ class MainActivity : ComponentActivity() {
     ThemeState.sysDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     prefs.getString("cfg", null)?.let { try { Remote.parse(it) } catch (e: Exception) {} }
     setContent { MoonTheme {
-      var seen by remember { mutableStateOf(prefs.getBoolean("seen", false)) }
-      if (!seen) Onboarding { prefs.edit().putBoolean("seen", true).apply(); seen = true }
+      var seen by remember { mutableStateOf(prefs.getBoolean("consent_v1", false)) }
+      if (!seen) Onboarding { prefs.edit().putBoolean("consent_v1", true).apply(); seen = true }
       else if (BuildConfig.VERSION_CODE < Remote.minVersion.intValue) UpdateScreen()
       else MainApp(prefs)
     } }
