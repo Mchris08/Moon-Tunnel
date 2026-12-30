@@ -52,9 +52,7 @@ object AppLog {
         }
         op = ctx.getSystemService(android.telephony.TelephonyManager::class.java).networkOperatorName ?: ""
       } catch (e: Exception) {}
-      add("Running on " + android.os.Build.MANUFACTURER.uppercase() + " " + android.os.Build.MODEL + ", Android API " + android.os.Build.VERSION.SDK_INT)
       add("App Version: " + pi.versionName + " (Build " + code + ")")
-      add("Network: " + net + (if (op.isNotEmpty() && net == "Mobile data") " (" + op + ")" else ""))
     } catch (e: Exception) {}
   }
 

@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity() {
             val exp = System.currentTimeMillis() + (j.optLong("expires_at") - j.optLong("server_time"))
             startService(Intent(this@MainActivity, TunnelService::class.java).setAction("EXTEND").putExtra("expiry", exp))
             AppLog.add("time verified through the tunnel")
+            AppLog.add("connected")
           } else if (h != 0) {
             needVerify = false
             errors = listOf(msg(j))
