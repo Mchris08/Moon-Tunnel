@@ -22,6 +22,9 @@ object Remote {
   val maintenance = mutableStateOf(false)
   val minVersion = mutableIntStateOf(1)
   val updateUrl = mutableStateOf("")
+  val minName = mutableStateOf("")
+  val latestName = mutableStateOf("")
+  val notes = mutableStateOf("")
 
   fun parse(text: String) {
     val j = JSONObject(text)
@@ -41,6 +44,9 @@ object Remote {
     maintenance.value = s.optBoolean("maintenance")
     minVersion.intValue = s.optInt("min_version", 1)
     updateUrl.value = s.optString("update_url")
+    minName.value = s.optString("min_version_name")
+    latestName.value = s.optString("latest_version_name")
+    notes.value = s.optString("update_notes")
   }
 }
 

@@ -41,8 +41,9 @@ class MainActivity : ComponentActivity() {
     prefs.getString("cfg", null)?.let { try { Remote.parse(it) } catch (e: Exception) {} }
     setContent { MoonTheme {
       var seen by remember { mutableStateOf(prefs.getBoolean("consent_v1", false)) }
+      UpdatePrompt(seen)
       if (!seen) Onboarding { prefs.edit().putBoolean("consent_v1", true).apply(); seen = true }
-      else if (BuildConfig.VERSION_CODE < Remote.minVersion.intValue) UpdateScreen()
+      else if (BuildConfig.VERSION_CODE < Remote.minVersion.intValue || Ver.lt(BuildConfig.VERSION_NAME, Remote.minName.value)) UpdateScreen()
       else MainApp(prefs)
     } }
   }
