@@ -56,7 +56,8 @@ object AppLog {
     } catch (e: Exception) {}
   }
 
-  fun add(s: String) {
+  fun add(s: String) {if (s.contains("endpoint not connected") || s.contains("context canceled")) return
+    
     val t = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
     main.post { lines.add(t + " " + s); while (lines.size > 300) lines.removeAt(0) }
   }
