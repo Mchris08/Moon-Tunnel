@@ -64,6 +64,21 @@ app.get('/api/config', wrap(async (req, res) => {
   res.json({ settings: s, servers: sv.rows });
 }));
 
+function verLt(a, b) {
+  const p = s => String(s || '').trim().replace(/^v/i, '').split('.').map(x => parseInt(x, 10) || 0);
+  const x = p(a), y = p(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const m = x[i] || 0, n = y[i] || 0;
+    if (m !== n) return m < n;
+  }
+  return false;
+}
+async function tooOld(req) {
+  const s = await getSettings(), b = req.body || {};
+  const byName = s.min_version_name && verLt(b.app_version || '0', s.min_version_name);
+  const byBuild = +s.min_version > 1 && (+b.app_build || 0) < +s.min_version;
+  return byName || byBuild;
+}
 app.post('/api/status', wrap(async (req, res) => {
   const d = await device(req.body.device_id);
   if (!d) return res.status(400).json({ error: 'bad_device' });
@@ -72,6 +87,7 @@ app.post('/api/status', wrap(async (req, res) => {
 }));
 
 app.post('/api/connect', wrap(async (req, res) => {
+  if (await tooOld(req)) return res.status(426).json({ error: 'update_required', message: 'Please update the app to continue.' });
   const d = await device(req.body.device_id);
   if (!d) return res.status(400).json({ error: 'bad_device' });
   if (d.banned) return res.status(403).json({ error: 'banned' });
@@ -92,6 +108,7 @@ app.post('/api/disconnect', wrap(async (req, res) => {
 }));
 
 app.post('/api/reward', wrap(async (req, res) => {
+  if (await tooOld(req)) return res.status(426).json({ error: 'update_required', message: 'Please update the app to continue.' });
   const d = await device(req.body.device_id);
   if (!d) return res.status(400).json({ error: 'bad_device' });
   if (d.banned) return res.status(403).json({ error: 'banned' });

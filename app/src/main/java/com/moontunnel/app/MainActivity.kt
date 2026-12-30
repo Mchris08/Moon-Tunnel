@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
     val all = Remote.servers.toList() + imported
     val server = all.getOrNull(sel) ?: all.firstOrNull() ?: Config("Loading...", "", "", 443)
 
-    fun body() = JSONObject().put("device_id", did)
+    fun body() = JSONObject().put("device_id", did).put("app_version", BuildConfig.VERSION_NAME).put("app_build", BuildConfig.VERSION_CODE)
     fun apply(j: JSONObject) {
       if (j.optInt("http") != 200) return
       balance = maxOf(0L, j.optLong("expires_at") - j.optLong("server_time"))
