@@ -83,7 +83,7 @@ fun LogScreen() {
   val ctx = LocalContext.current
   var box by remember { mutableStateOf("") }
   LaunchedEffect(Unit) { while (true) { box = AppLog.readBox(); delay(2000) } }
-  val text = (AppLog.lines.toList() + (if (box.isNotEmpty()) listOf("", "--- sing-box ---") + box.lines() else emptyList<String>())).joinToString("\n")
+  val text = (AppLog.lines.filter(::visible).toList() + (if (box.isNotEmpty()) listOf("", "--- sing-box ---") + box.lines() else emptyList<String>())).joinToString("\n")
   Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Text("Logs", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -109,6 +109,10 @@ fun LogScreen() {
     }
   }
 }
+
+private fun visible(l: String): Boolean =
+  !Regex("^(INFO|DEBUG|WARN|ERROR|FATAL) \\[").containsMatchIn(l) &&
+  !l.contains("endpoint not connected") && !l.contains("context canceled")
 
 private fun logColor(l: String, light: Boolean): Color? {
   val s = l.lowercase()

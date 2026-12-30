@@ -132,20 +132,33 @@ class MainActivity : ComponentActivity() {
           } else if (h != 0) {
             needVerify = false
             errors = listOf(msg(j))
-            AppLog.add("verify refused: " + h)
+            AppLog.add("response failed (refused)")
             startService(Intent(this@MainActivity, TunnelService::class.java).setAction("STOP"))
           } else {
             tries++
             if (tries >= 30) {
               needVerify = false
               errors = listOf("Could not verify your time through the tunnel. Disconnected.")
-              AppLog.add("verify failed - no server reply")
+              AppLog.add("response failed (no reply)")
               startService(Intent(this@MainActivity, TunnelService::class.java).setAction("STOP"))
             } else delay(2000)
           }
         }
       }
       if (!connected) needVerify = false
+    }
+    LaunchedEffect(connected) {
+      while (connected && VpnState.connected.value) {
+        delay(30000)
+        if (!VpnState.connected.value) break
+        val t0 = System.currentTimeMillis()
+        val ok = try {
+          kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            java.net.Socket().use { it.connect(java.net.InetSocketAddress("1.1.1.1", 443), 4000) }
+          }; true
+        } catch (e: Exception) { false }
+        AppLog.add(if (ok) "ping: " + (System.currentTimeMillis() - t0) + " ms" else "ping failed")
+      }
     }
     val remaining = if (connected) maxOf(0L, VpnState.expiry.longValue - now) else balance
 
