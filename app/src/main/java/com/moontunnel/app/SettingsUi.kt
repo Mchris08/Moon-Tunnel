@@ -285,6 +285,14 @@ fun SettingsHub(prefs: SharedPreferences, themeMode: Int, onTheme: (Int) -> Unit
           }
           Switch(arOn, { arOn = it; prefs.edit().putBoolean("opt_autoreconnect", it).apply() }, colors = SwitchDefaults.colors(checkedTrackColor = C.accent))
         }
+        var ruOn by remember { mutableStateOf(prefs.getBoolean("opt_reset_usage", false)) }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+          Column(Modifier.weight(1f)) {
+            Text("Reset data usage on connect")
+            Text("Starts the data counter from zero every time you connect. Off by default, so usage keeps adding up.", color = C.sub, fontSize = 12.sp)
+          }
+          Switch(ruOn, { ruOn = it; prefs.edit().putBoolean("opt_reset_usage", it).apply() }, colors = SwitchDefaults.colors(checkedTrackColor = C.accent))
+        }
         if (fbOn) Row {
           listOf(1, 2, 3).forEach { v ->
             FilterChip(fbN == v, { fbN = v; prefs.edit().putInt("opt_fallback_tries", v).apply() }, { Text(v.toString() + " retry") }, modifier = Modifier.padding(end = 6.dp))

@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
     LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
     LaunchedEffect(connected) {
       if (!connected && wasConnected) { val j = Api.post("/api/disconnect", body()); apply(j) }
+      if (connected && !wasConnected && prefs.getBoolean("opt_reset_usage", false)) Usage.clear(this@MainActivity)
       wasConnected = connected
     }
     LaunchedEffect(connected) {

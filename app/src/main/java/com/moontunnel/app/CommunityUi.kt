@@ -42,22 +42,22 @@ private fun openLink(ctx: Context, raw: String) {
 @Composable
 fun CommunityScreen() {
   val ctx = LocalContext.current
-  val shown = socs.filter { !Remote.socials[it.key].isNullOrBlank() }
+  val shown = Remote.socialLinks.toList()
   LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(20.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp)) {
     item { Text("Community", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
     item { Text("Follow us for updates, support and announcements.", color = C.sub, fontSize = 14.sp) }
     if (shown.isEmpty()) item { Card2 { Text("Our links will appear here soon.", color = C.sub) } }
     items(shown) { d ->
-      val link = Remote.socials[d.key] ?: ""
+      val link = d.url
       Card2(Modifier.clickable { openLink(ctx, link) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-          Box(Modifier.size(48.dp).background(d.color, CircleShape), Alignment.Center) {
-            Icon(painterResource(d.res), null, tint = Color.White, modifier = Modifier.size(26.dp))
+          Box(Modifier.size(48.dp).background(brandColor(d.platform), CircleShape), Alignment.Center) {
+            BrandIcon(d.platform)
           }
           Spacer(Modifier.width(14.dp))
           Column(Modifier.weight(1f)) {
-            Text(d.label, fontWeight = FontWeight.SemiBold)
+            Text(d.label.ifBlank { platLabel(d.platform) }, fontWeight = FontWeight.SemiBold)
             Text(link.removePrefix("https://").removePrefix("http://"), color = C.sub, fontSize = 12.sp, maxLines = 1)
           }
           Icon(Icons.Filled.OpenInNew, null, tint = C.sub)

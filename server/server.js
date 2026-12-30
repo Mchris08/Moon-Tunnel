@@ -13,7 +13,7 @@ const SECRET = process.env.TOKEN_SECRET || 'change-me';
 const ADMIN_PW = process.env.ADMIN_PASSWORD || 'admin123';
 const DEFAULTS = {
   reward_minutes: 30, daily_reward_limit: 20, reward_cooldown_s: 30,
-  announcement: '', maintenance: false, min_version: 1, update_url: '', min_version_name: '', latest_version_name: '', update_notes: '',
+  announcement: '', maintenance: false, min_version: 1, update_url: '', social_links: [], min_version_name: '', latest_version_name: '', update_notes: '',
   socials: { telegram: '', whatsapp: '', youtube: '', facebook: '' },
   ads: { provider: 'applovin', sdk_key: '', rewarded_unit: '' }
 };

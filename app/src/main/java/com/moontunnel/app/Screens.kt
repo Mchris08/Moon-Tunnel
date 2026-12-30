@@ -135,7 +135,7 @@ private val socialDefs = listOf(
   SD("youtube", "YouTube", Icons.Filled.PlayCircle), SD("facebook", "Facebook", Icons.Filled.Language))
 
 @Composable
-fun SocialRow() {
+fun SocialRowOld() {
   val ctx = LocalContext.current
   val shown = socialDefs.filter { !Remote.socials[it.key].isNullOrBlank() }
   if (shown.isEmpty()) return

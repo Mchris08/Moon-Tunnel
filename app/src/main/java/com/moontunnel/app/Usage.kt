@@ -7,6 +7,11 @@ object Usage {
 
   @Synchronized fun reset() { last = -1L }
 
+  fun clear(ctx: Context) {
+    ctx.applicationContext.getSharedPreferences("usage", Context.MODE_PRIVATE).edit().putLong("total", 0L).apply()
+    reset()
+  }
+
   @Synchronized fun poll(ctx: Context) {
     val uid = android.os.Process.myUid()
     val rx = TrafficStats.getUidRxBytes(uid)

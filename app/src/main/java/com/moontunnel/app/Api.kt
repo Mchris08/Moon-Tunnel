@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit
 object Remote {
   val servers = mutableStateListOf<Config>()
   val socials = mutableStateMapOf<String, String>()
+  val socialLinks = androidx.compose.runtime.mutableStateListOf<SocialLink>()
   val announcement = mutableStateOf("")
   val maintenance = mutableStateOf(false)
   val minVersion = mutableIntStateOf(1)
@@ -40,6 +41,10 @@ object Remote {
     socials.clear()
     val so = s.optJSONObject("socials")
     if (so != null) so.keys().forEach { socials[it] = so.optString(it) }
+    socialLinks.clear()
+    val sl = s.optJSONArray("social_links")
+    if (sl != null) for (i in 0 until sl.length()) { val o = sl.optJSONObject(i) ?: continue; val u = o.optString("url"); if (u.isNotBlank()) socialLinks.add(SocialLink(o.optString("platform"), o.optString("label"), u)) }
+    if (socialLinks.isEmpty()) socials.forEach { (k, v) -> if (v.isNotBlank()) socialLinks.add(SocialLink(k, "", v)) }
     announcement.value = s.optString("announcement")
     maintenance.value = s.optBoolean("maintenance")
     minVersion.intValue = s.optInt("min_version", 1)
